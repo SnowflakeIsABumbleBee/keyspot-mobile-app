@@ -22,12 +22,17 @@ class UsbSync {
   DateTime? lastSync;
   String pcName = '';
 
+  /// Kennung des gescreenten Pakets in der keyspot Software. Ändert sie sich,
+  /// holt die App sofort den neuen Stand.
+  String pcPackageSig = '';
+
   Future<bool> hello() async {
     try {
       final r = await http.get(Uri.parse('$baseUrl/sync/hello')).timeout(const Duration(milliseconds: 1500));
       if (r.statusCode != 200) return false;
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
       pcName = (j['pc'] ?? 'keyspot PC') as String;
+      pcPackageSig = '${j['paket_sig'] ?? ''}';
       return j['ok'] == true;
     } catch (_) {
       return false;

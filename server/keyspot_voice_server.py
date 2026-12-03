@@ -26,6 +26,7 @@ if (_Path.home() / ".cache" / "huggingface" / "hub").exists():
     _os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 import argparse
+import hashlib
 import subprocess
 
 import prototyp_bruecke
@@ -489,9 +490,13 @@ def usb_watch():
                 if len(parts) >= 2 and parts[1] == "device":
                     now[parts[0]] = "device"
             for dev in now:
-                if dev not in USB_DEVICES:
+                # Die Umleitung geht verloren, wenn adb kurz die Verbindung verliert.
+                # Deshalb bei jedem Durchlauf pruefen und bei Bedarf neu setzen.
+                have = subprocess.run([ADB, "-s", dev, "reverse", "--list"], capture_output=True, text=True, timeout=10).stdout
+                if f"tcp:{PORT}" not in have:
                     subprocess.run([ADB, "-s", dev, "reverse", f"tcp:{PORT}", f"tcp:{PORT}"],
                                    capture_output=True, timeout=10)
+                if dev not in USB_DEVICES:
                     log.info("Handy per Kabel verbunden: %s, Abgleich bereit", dev)
             for dev in list(USB_DEVICES):
                 if dev not in now:
@@ -505,15 +510,17 @@ def usb_watch():
 
 @app.get("/sync/hello")
 def sync_hello():
-    proto = prototyp_bruecke.stand(timeout=1.0)
+    proto = prototyp_bruecke.AKTUELL
+    paket = proto.get("paket") or {}
+    sig = hashlib.md5(json.dumps(paket, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12] if paket else ""
     return {"ok": True, "pc": "keyspot PC", "zeit": dt.datetime.now().isoformat(timespec="seconds"),
-            "software": proto.get("software") if proto.get("aktiv") else ""}
+            "software": proto.get("software") if proto.get("aktiv") else "", "paket_sig": sig}
 
 
 @app.get("/prototyp")
 def prototyp():
     """Gescreente Ausschreibungen aus der keyspot Software auf diesem PC."""
-    return prototyp_bruecke.stand()
+    return dict(prototyp_bruecke.AKTUELL)
 
 
 @app.post("/sync")
@@ -535,8 +542,7 @@ def sync(payload: dict):
         # Beim ersten Mal uebernimmt der PC den Stand des Handys als Vorlage.
         pc = {"angebot": payload.get("angebot", {})}
         pc_file.write_text(json.dumps(pc, ensure_ascii=False, indent=2), encoding="utf-8")
-    proto = prototyp_bruecke.stand()
-    prototyp_bruecke.speichern(SYNC_DIR, proto)
+    proto = dict(prototyp_bruecke.AKTUELL)
     log.info("Abgleich mit %s, keyspot Software %s", payload.get("geraet", "Handy"), "aktiv" if proto.get("aktiv") else "aus")
     return {"ok": True, "zeit": stamp, **pc, "prototyp": proto}
 
@@ -601,6 +607,7 @@ def main():
     threading.Thread(target=whisper, daemon=True).start()
     threading.Thread(target=lambda: understand("Hallo"), daemon=True).start()
     threading.Thread(target=usb_watch, daemon=True).start()
+    threading.Thread(target=prototyp_bruecke.beobachten, args=(SYNC_DIR,), daemon=True).start()
     # Nur auf diesem PC erreichbar, nicht im Netzwerk. Das Handy kommt nur
     # ueber das USB Kabel dran (adb reverse).
     uvicorn.run(app, host="127.0.0.1", port=a.port)

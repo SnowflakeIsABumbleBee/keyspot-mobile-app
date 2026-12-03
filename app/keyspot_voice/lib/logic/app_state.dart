@@ -68,6 +68,7 @@ class AppState extends ChangeNotifier {
   /// Was die keyspot Software auf dem PC zuletzt geschickt hat.
   Map<String, dynamic>? _pcPaket;
   bool pcSoftwareActive = false;
+  String _appliedPcSig = '';
   String pcScreening = '';
   List<Map<String, dynamic>> pcChecked = const [];
   final QaMemory qaMemory = QaMemory();
@@ -246,7 +247,11 @@ class AppState extends ChangeNotifier {
       return;
     }
     final stale = sync.lastSync == null || DateTime.now().difference(sync.lastSync!) > const Duration(minutes: 1);
-    if (session != null && (!was || stale)) await syncNow(quiet: was);
+    final newPackage = sync.pcPackageSig.isNotEmpty && sync.pcPackageSig != _appliedPcSig;
+    if (session != null && (!was || stale || newPackage)) {
+      await syncNow(quiet: was && !newPackage);
+      _appliedPcSig = sync.pcPackageSig;
+    }
   }
 
   /// Gleicht sofort mit dem PC ab. Geht nur, wenn das Kabel steckt.

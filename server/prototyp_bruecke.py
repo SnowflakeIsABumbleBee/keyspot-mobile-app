@@ -121,3 +121,20 @@ def speichern(sync_dir: Path, res: dict) -> None:
         (sync_dir / "prototyp_stand.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     except OSError:
         pass
+
+
+# Der Prototyp braucht für /api/v5/live gern ein, zwei Sekunden. Damit der
+# Abgleich nicht wartet, fragt ein Hintergrundfaden alle 5 Sekunden nach und
+# der Sprachserver gibt nur den zuletzt gelesenen Stand weiter.
+AKTUELL: dict = {"aktiv": False, "software": "keyspot Prototyp v6.5", "paket": None, "gepruefte_pakete": []}
+
+
+def beobachten(sync_dir: Path | None = None, pause: float = 5.0) -> None:
+    import time
+    while True:
+        res = stand(timeout=8.0)
+        AKTUELL.clear()
+        AKTUELL.update(res)
+        if sync_dir is not None and res.get("paket"):
+            speichern(sync_dir, res)
+        time.sleep(pause)
