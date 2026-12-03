@@ -22,6 +22,16 @@ class VoiceService {
 
   /// Zählt jedes Vorlesen, damit das Weckwort eigene Sätze verwerfen kann.
   int speakCount = 0;
+
+  /// Wann zuletzt vorgelesen wurde. Das Emulator Mikrofon liefert direkt
+  /// danach einige Zeit nur Stille, deshalb wartet die Aufnahme kurz.
+  DateTime lastSpokeEnd = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Wartet, bis seit dem letzten Vorlesen genug Zeit vergangen ist.
+  Future<void> micReady({Duration gap = const Duration(milliseconds: 1500)}) async {
+    final wait = lastSpokeEnd.add(gap).difference(DateTime.now());
+    if (wait > Duration.zero) await Future<void>.delayed(wait);
+  }
   String? lastError;
 
   /// Wird bei jeder Statusänderung der Erkennung aufgerufen
@@ -98,11 +108,13 @@ class VoiceService {
       return false;
     } finally {
       speaking = false;
+      lastSpokeEnd = DateTime.now();
     }
   }
 
   Future<void> stopSpeaking() async {
     try {
+      if (speaking) lastSpokeEnd = DateTime.now();
       await _tts.stop();
     } catch (_) {}
   }

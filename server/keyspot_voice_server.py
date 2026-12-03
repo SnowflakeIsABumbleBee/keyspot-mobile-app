@@ -142,9 +142,28 @@ def load_wav(path: Path) -> np.ndarray:
     return audio
 
 
+def audio_check(audio: np.ndarray) -> dict:
+    """Wie gut kam die Aufnahme an? Anteil digitaler Stille und Spitzenpegel."""
+    if len(audio) == 0:
+        return {"peak_db": -100.0, "zero_share": 1.0}
+    zero = float(np.mean(np.abs(audio) < 1e-5))
+    peak = float(np.abs(audio).max())
+    return {"peak_db": round(20 * np.log10(peak + 1e-9), 1), "zero_share": round(zero, 2)}
+
+
+LAST_AUDIO: dict = {}
+
+
 def transcribe(path: Path) -> str:
+    audio = load_wav(path)
+    LAST_AUDIO.clear()
+    LAST_AUDIO.update(audio_check(audio))
+    # Leise Aufnahmen anheben, damit Whisper sie sicher hoert.
+    peak = float(np.abs(audio).max()) if len(audio) else 0.0
+    if 1e-4 < peak < 0.5:
+        audio = (audio * (0.5 / peak)).astype(np.float32)
     segments, _ = whisper().transcribe(
-        load_wav(path),
+        audio,
         language="de",
         initial_prompt=WHISPER_PROMPT,
         vad_filter=True,
@@ -291,6 +310,7 @@ def voice(
         result = understand(text, hasPending == "true", hasCards == "true")
         result["text"] = text
     result["stt_ms"] = stt_ms
+    result["audio"] = dict(LAST_AUDIO)
     result["file"] = wav.name
     # Text und Ergebnis neben der Aufnahme ablegen.
     (RECORDINGS / f"{stamp}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

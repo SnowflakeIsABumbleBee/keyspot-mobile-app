@@ -16,6 +16,8 @@ class ServerReply {
     this.answer = '',
     this.file,
     this.wake = false,
+    this.zeroShare = 0,
+    this.peakDb = 0,
   });
 
   factory ServerReply.fromJson(Map<String, dynamic> j) => ServerReply(
@@ -26,7 +28,15 @@ class ServerReply {
         answer: (j['answer'] ?? '') as String,
         file: j['file'] as String?,
         wake: j['wake'] == true,
+        zeroShare: ((j['audio'] as Map?)?['zero_share'] as num?)?.toDouble() ?? 0,
+        peakDb: ((j['audio'] as Map?)?['peak_db'] as num?)?.toDouble() ?? 0,
       );
+
+  /// Anteil digitaler Stille in der Aufnahme (Mikrofon Aussetzer), 0 bis 1.
+  final double zeroShare;
+
+  /// Lautester Wert der Aufnahme in dBFS.
+  final double peakDb;
 
   /// Nur beim Weckwort: true, wenn der Satz mit „keyspot“ begann.
   final bool wake;

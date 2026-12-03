@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../data/demo_data.dart';
 import '../services/recorder.dart';
@@ -118,7 +119,10 @@ class AppState extends ChangeNotifier {
     _recording = true;
     listening = true;
     heard = '';
+    recordStatus = 'Mikrofon wird bereit ...';
     notifyListeners();
+    await voice.micReady();
+    if (!_recording) return;
     recordStatus = 'Aufnahme läuft, 0 s';
     _recTimer?.cancel();
     _recTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
@@ -165,7 +169,9 @@ class AppState extends ChangeNotifier {
       thinking = false;
       if (r.text.isEmpty) {
         heard = '';
-        recordStatus = 'Aufnahme gespeichert, aber Whisper hat keine Worte erkannt. Etwas lauter oder näher ans Mikrofon.';
+        recordStatus = r.zeroShare > 0.5
+            ? 'Das Mikrofon des Emulators hat ausgesetzt, es kam nur Stille an. Bitte einfach nochmal tippen.'
+            : 'Whisper hat keine Worte erkannt. Bitte nochmal, etwas näher ans Mikrofon.';
         notifyListeners();
         return;
       }
@@ -260,6 +266,8 @@ class AppState extends ChangeNotifier {
           await Future<void>.delayed(const Duration(milliseconds: 400));
           continue;
         }
+        await voice.micReady();
+        if (!wakeWord || listening || thinking || _recording || voice.speaking) continue;
         File? part;
         final spokeBefore = voice.speakCount;
         try {
@@ -278,9 +286,10 @@ class AppState extends ChangeNotifier {
           if (!r.wake) continue;
           if (r.text.isEmpty) {
             // Nur „keyspot“ gesagt: kurz antworten und dann richtig zuhören.
+            // Kein „Ja?“ vorlesen: direkt danach liefert das Mikrofon nur Stille.
+            HapticFeedback.mediumImpact();
             recordStatus = 'keyspot gehört. Ich höre zu.';
             notifyListeners();
-            await sayNow('Ja?');
             if (wakeWord && !listening) await _startRecording();
           } else {
             recordStatus = 'keyspot gehört. Erkannt von Whisper, verstanden von Gemma.';
