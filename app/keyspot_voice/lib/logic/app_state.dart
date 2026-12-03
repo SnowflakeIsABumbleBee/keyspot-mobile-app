@@ -11,6 +11,7 @@ import '../services/voice_service.dart';
 import 'auth.dart';
 import 'conversation.dart';
 import 'intent.dart';
+import 'offer.dart';
 
 class SentItem {
   const SentItem(this.item, this.tender, this.time);
@@ -40,6 +41,9 @@ class AppState extends ChangeNotifier {
   /// Weckwort „keyspot“: das Mikrofon lauscht dauerhaft auf kurze Sätze.
   bool wakeWord = false;
   bool _wakeRunning = false;
+
+  /// Das Angebot, an dem das Bid Team gerade arbeitet (erfunden).
+  final Offer offer = Offer.nordheide();
 
   /// Gesprächsmodus: Mikrofon bleibt an, Aufträge laufen Stück für Stück.
   bool conversation = false;
@@ -195,6 +199,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _applyServer(ServerReply r) {
+    if (_tryOffer(r.text)) return;
     _remember(r.text);
     final reply = fromServer(
       intent: r.intent,
@@ -592,7 +597,33 @@ class AppState extends ChangeNotifier {
   // ---------------- Verstehen und antworten ----------------
 
   /// Versteht einen Satz: mit Gemma, wenn der Server läuft, sonst mit Regeln.
+  /// Angebotsthemen versteht die App selbst, schnell und ohne Server.
+  bool _tryOffer(String text) {
+    final r = offerCommand(text, offer);
+    if (r == null) return false;
+    _remember(text);
+    pending = null;
+    _showCards(r.cards);
+    return true;
+  }
+
+  /// Posten im Angebot per Tipp weiterschalten: offen, in Arbeit, fertig.
+  void cycleItem(OfferItem item) {
+    item.status = switch (item.status) {
+      ItemStatus.offen => ItemStatus.inArbeit,
+      ItemStatus.inArbeit || ItemStatus.kritisch => ItemStatus.fertig,
+      ItemStatus.fertig => ItemStatus.offen,
+    };
+    notifyListeners();
+  }
+
+  void setMargin(double v) {
+    offer.calc.marginPct = v;
+    notifyListeners();
+  }
+
   Future<void> handle(String text) async {
+    if (_tryOffer(text)) return;
     if (server.available) {
       thinking = true;
       heard = text;

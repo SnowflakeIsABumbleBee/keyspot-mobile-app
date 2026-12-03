@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'data/demo_data.dart';
 import 'logic/app_state.dart';
 import 'screens/login_screen.dart';
+import 'screens/offer_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/sent_screen.dart';
 import 'screens/talk_screen.dart';
@@ -85,6 +86,7 @@ class _HomeShellState extends State<HomeShell> {
         final screens = [
           TalkScreen(state: s),
           TendersScreen(state: s),
+          OfferScreen(state: s),
           SentScreen(state: s),
           VoiceScreen(state: s),
         ];
@@ -143,6 +145,16 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                       selectedIcon: const Icon(Icons.description),
                       label: 'Ausschreibungen',
+                    ),
+                    NavigationDestination(
+                      icon: Badge(
+                        isLabelVisible: s.offer.critical.isNotEmpty,
+                        label: Text('${s.offer.critical.length}'),
+                        backgroundColor: Ks.red,
+                        child: const Icon(Icons.task_alt_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.task_alt_rounded),
+                      label: 'Angebot',
                     ),
                     NavigationDestination(
                       icon: Badge(
