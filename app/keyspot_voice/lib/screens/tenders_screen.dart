@@ -22,11 +22,39 @@ class _TendersScreenState extends State<TendersScreen> {
   String _query = '';
   _Sort _sort = _Sort.passung;
 
+  /// Gesetzt, wenn eine Stufe im Trichter angetippt wurde.
+  TenderStage? _stage;
+  final _listKey = GlobalKey();
+
+  static const stageColor = {
+    TenderStage.gefunden: Ks.muted,
+    TenderStage.passend: Ks.blue,
+    TenderStage.gemerkt: Color(0xFFB98CFF),
+    TenderStage.verteilt: Ks.warn,
+    TenderStage.angebot: Ks.lime,
+  };
+
+  void _openStage(TenderStage st) {
+    HapticFeedback.selectionClick();
+    if (st == TenderStage.angebot) {
+      widget.state.setTab(2);
+      return;
+    }
+    setState(() => _stage = st == TenderStage.gefunden ? null : st);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _listKey.currentContext;
+      if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    });
+  }
+
   List<Tender> get _list {
     final q = _query.toLowerCase().trim();
+    final s = widget.state;
     final l = [
       for (final t in allTenders)
-        if (q.isEmpty || '${t.title} ${t.buyer} ${t.portal} ${t.region}'.toLowerCase().contains(q)) t,
+        if ((q.isEmpty || '${t.title} ${t.buyer} ${t.portal} ${t.region}'.toLowerCase().contains(q)) &&
+            (_stage == null || s.stageOf(t).index >= _stage!.index))
+          t,
     ];
     l.sort((a, b) => _sort == _Sort.passung ? b.score.compareTo(a.score) : a.daysLeft.compareTo(b.daysLeft));
     return l;
@@ -130,7 +158,24 @@ class _TendersScreenState extends State<TendersScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            Row(children: [
+            if (_stage != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: CircleAvatar(backgroundColor: stageColor[_stage]!, radius: 6),
+                    label: Text('Nur ${_stage!.label}'),
+                    labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                    backgroundColor: stageColor[_stage]!.withValues(alpha: 0.18),
+                    side: BorderSide(color: stageColor[_stage]!),
+                    onDeleted: () => setState(() => _stage = null),
+                    deleteIconColor: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+            Row(key: _listKey, children: [
               Text('${list.length} Treffer', style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
               // Segmentierter Schalter (Material 3 SegmentedButton)
@@ -225,28 +270,46 @@ class _TendersScreenState extends State<TendersScreen> {
     return double.parse(raw.replaceAll('.', '').replaceAll(',', '.')) / 1000000;
   }
 
-  /// Überblick: Blasen nach Frist und Passung, dazu der Trichter vom Fund zum Angebot.
+  /// Überblick: Blasen nach Frist und Passung, Farbe ist die Stufe. Darunter
+  /// der Trichter mit denselben Farben und Zahlen, jede Stufe antippbar.
   Widget _overview(BuildContext context, AppState s) {
     final ts = allTenders.toList();
+    final now = {for (final st in TenderStage.values) st: ts.where((t) => s.stageOf(t) == st).length};
     return GlassPanel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ÜBERBLICK', style: kicker),
-        const Text('Links knappe Frist, oben gute Passung, groß heißt viel Auftragswert. Antippen öffnet.', style: mutedStyle),
+        const Text('Links knappe Frist, oben gute Passung, groß heißt viel Auftragswert. Die Farbe zeigt, wie weit die Ausschreibung ist. Antippen öffnet sie.',
+            style: mutedStyle),
         const SizedBox(height: 10),
         BubbleChart(
-          points: [for (final t in ts) (t.title.split(',').first, t.daysLeft.toDouble(), t.score.toDouble(), _mio(t.value))],
+          points: [for (final t in ts) (AppState.shortTitle(t), t.daysLeft.toDouble(), t.score.toDouble(), _mio(t.value))],
+          colors: [for (final t in ts) stageColor[s.stageOf(t)]!],
           onTap: (i) => _details(context, ts[i]),
         ),
-        const SizedBox(height: 16),
-        const Text('VOM FUND ZUM ANGEBOT', style: kicker),
-        const SizedBox(height: 8),
-        FunnelChart(stages: [
-          ('Gefunden', 1248),
-          ('Passend', ts.length * 6),
-          ('Gemerkt', s.saved.length + 3),
-          ('Verteilt', s.sent.length + 2),
-          ('Im Angebot', 1),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final st in TenderStage.values)
+            ActionChip(
+              avatar: CircleAvatar(backgroundColor: stageColor[st]!, radius: 6),
+              label: Text('${st.label} ${now[st]}'),
+              labelStyle: const TextStyle(color: Ks.soft, fontSize: 12),
+              backgroundColor: Ks.card,
+              side: BorderSide(color: stageColor[st]!.withValues(alpha: 0.5)),
+              shape: const StadiumBorder(),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _openStage(st),
+            ),
         ]),
+        const SizedBox(height: 18),
+        const Text('VOM FUND ZUM ANGEBOT', style: kicker),
+        const Text('Jede Stufe zählt alle, die mindestens so weit sind. Antippen zeigt sie.', style: mutedStyle),
+        const SizedBox(height: 8),
+        FunnelChart(
+          stages: [for (final st in TenderStage.values) (st.label, s.reached(st).length)],
+          colors: [for (final st in TenderStage.values) stageColor[st]!],
+          selected: _stage?.index,
+          onTap: (i) => _openStage(TenderStage.values[i]),
+        ),
       ]),
     );
   }

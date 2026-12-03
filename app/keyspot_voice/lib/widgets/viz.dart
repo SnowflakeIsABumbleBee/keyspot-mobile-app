@@ -490,8 +490,11 @@ class BulletBar extends StatelessWidget {
 
 /// Trichter: wie viele Ausschreibungen in jeder Stufe übrig bleiben.
 class FunnelChart extends StatelessWidget {
-  const FunnelChart({super.key, required this.stages});
+  const FunnelChart({super.key, required this.stages, this.colors, this.onTap, this.selected});
   final List<(String, int)> stages;
+  final List<Color>? colors;
+  final ValueChanged<int>? onTap;
+  final int? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -502,17 +505,31 @@ class FunnelChart extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: LayoutBuilder(builder: (context, box) {
-              final w = box.maxWidth * (0.3 + 0.7 * s.$2 / max) * (0.4 + 0.6 * t);
+              final w = box.maxWidth * (0.3 + 0.7 * s.$2 / (max == 0 ? 1 : max)) * (0.4 + 0.6 * t);
+              final c = colors?[i] ?? _palette[i % _palette.length];
+              final on = selected == i;
               return Center(
-                child: Container(
-                  width: w,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _palette[i % _palette.length].withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(8),
+                child: GestureDetector(
+                  onTap: onTap == null ? null : () => onTap!(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: w,
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: c.withValues(alpha: on ? 1 : 0.85),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2),
+                      boxShadow: on ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 12)] : null,
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Flexible(
+                        child: Text('${s.$1}  ${s.$2}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Ks.navy, fontWeight: FontWeight.w800, fontSize: 12)),
+                      ),
+                      if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 16, color: Ks.navy),
+                    ]),
                   ),
-                  child: Text('${s.$1}  ${s.$2}', style: const TextStyle(color: Ks.navy, fontWeight: FontWeight.w800, fontSize: 12)),
                 ),
               );
             }),
@@ -602,7 +619,10 @@ class _SankeyPainter extends CustomPainter {
 
 /// Blasendiagramm: Frist (x) gegen Passung (y), Größe nach Auftragswert.
 class BubbleChart extends StatelessWidget {
-  const BubbleChart({super.key, required this.points, this.height = 200, this.onTap});
+  const BubbleChart({super.key, required this.points, this.height = 200, this.onTap, this.colors});
+
+  /// Farbe je Blase, sonst nach Passung.
+  final List<Color>? colors;
 
   /// Bezeichnung, Tage bis Frist, Passung, Wert in Mio.
   final List<(String, double, double, double)> points;
@@ -622,7 +642,8 @@ class BubbleChart extends StatelessWidget {
             height: height,
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(child: CustomPaint(painter: _AxesPainter())),
-              for (final (i, p) in points.indexed)
+              // Große Blasen zuerst, damit kleine obenauf liegen und antippbar bleiben.
+              for (final (i, p) in (points.indexed.toList()..sort((a, b) => b.$2.$4.compareTo(a.$2.$4))))
                 Builder(builder: (context) {
                   final d = (14 + 34 * math.sqrt(p.$4 / maxV)) * t;
                   final x = pad + (w - 2 * pad) * p.$2 / maxX;
@@ -639,7 +660,7 @@ class BubbleChart extends StatelessWidget {
                           height: d,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: (p.$3 >= 80 ? Ks.lime : p.$3 >= 65 ? Ks.blue : Ks.muted).withValues(alpha: 0.55),
+                            color: (colors?[i] ?? (p.$3 >= 80 ? Ks.lime : p.$3 >= 65 ? Ks.blue : Ks.muted)).withValues(alpha: 0.7),
                             border: Border.all(color: Colors.white24),
                           ),
                         ),

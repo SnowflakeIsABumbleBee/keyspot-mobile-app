@@ -18,6 +18,21 @@ import 'offer.dart';
 import 'package_qa.dart';
 import 'question_log.dart';
 
+/// Stufen vom Fund bis zum Angebot.
+enum TenderStage {
+  gefunden('Gefunden'),
+  passend('Passend'),
+  gemerkt('Gemerkt'),
+  verteilt('Verteilt'),
+  angebot('Im Angebot');
+
+  const TenderStage(this.label);
+  final String label;
+
+  /// Ab dieser Passung gilt eine Ausschreibung als passend.
+  static const passendAb = 70;
+}
+
 class SentItem {
   const SentItem(this.item, this.tender, this.time);
   final RouteItem item;
@@ -957,9 +972,39 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Verteilplan für genau diese Ausschreibung, die Rollen Weiche schlägt
+  /// Recht, Technik und Kalkulation vor. Bestätigt wird wie beim Sprechen.
   void distributeTender(String id) {
-    handle('Verteile die Ausschreibung');
+    final t = tenderById(id);
+    if (t == null) return;
+    final plan = DistributionPlan(
+      tender: shortTitle(t),
+      suggested: true,
+      items: [for (final k in ['recht', 'technik', 'kalk']) RouteItem(personByKey(k), personByKey(k).defaultPart)],
+    );
+    _logAnswer(plan.spoken, 'Verteilplan');
+    pending = plan;
+    cards = null;
+    tab = 0;
+    notifyListeners();
+    _say(plan.spoken);
   }
+
+  static String shortTitle(Tender t) => t.title.split(',').first;
+
+  bool isDistributed(Tender t) => sent.any((e) => e.tender == shortTitle(t));
+
+  /// Wie weit eine Ausschreibung ist. Jede zählt in ihrer höchsten Stufe.
+  TenderStage stageOf(Tender t) {
+    if (t.id == offer.tenderId) return TenderStage.angebot;
+    if (isDistributed(t)) return TenderStage.verteilt;
+    if (saved.contains(t.id)) return TenderStage.gemerkt;
+    if (t.score >= TenderStage.passendAb) return TenderStage.passend;
+    return TenderStage.gefunden;
+  }
+
+  /// Ausschreibungen, die mindestens bis zu dieser Stufe gekommen sind.
+  List<Tender> reached(TenderStage st) => [for (final t in allTenders) if (stageOf(t).index >= st.index) t];
 
   void toggleSaved(String id) {
     saved.contains(id) ? saved.remove(id) : saved.add(id);
