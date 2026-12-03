@@ -176,27 +176,11 @@ class OfferScreen extends StatelessWidget {
           FlipCountdown(until: due.add(const Duration(hours: 10))),
         ],
         const SizedBox(height: 14),
-        Row(children: [
-          ActivityRings(rings: [
-            ('Eignung', share({'Eignung', 'Entscheidung'}), Ks.lime),
-            ('Kalkulation', share({'Kalkulation', 'Technik'}), Ks.blue),
-            ('Recht', share({'Recht', 'Formblätter', 'Abgabe'}), const Color(0xFFB98CFF)),
-          ], size: 104),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final (l, c) in [('Eignung und Go', Ks.lime), ('Kalkulation und Technik', Ks.blue), ('Recht und Abgabe', Color(0xFFB98CFF))])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(children: [
-                    Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Text(l, style: const TextStyle(color: Ks.soft, fontSize: 12)),
-                  ]),
-                ),
-            ]),
-          ),
-        ]),
+        ActivityRings(rings: [
+          ('Eignung und Go', share({'Eignung', 'Entscheidung'}), Ks.lime),
+          ('Kalkulation und Technik', share({'Kalkulation', 'Technik'}), Ks.blue),
+          ('Recht und Abgabe', share({'Recht', 'Formblätter', 'Abgabe'}), const Color(0xFFB98CFF)),
+        ], size: 104),
       ]),
     );
   }
