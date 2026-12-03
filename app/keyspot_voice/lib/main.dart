@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'logic/app_state.dart';
+import 'screens/sent_screen.dart';
+import 'screens/talk_screen.dart';
+import 'screens/tenders_screen.dart';
+import 'screens/voice_screen.dart';
+import 'services/voice_service.dart';
+import 'theme.dart';
+import 'widgets/widgets.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final state = AppState(VoiceService());
+  runApp(KeyspotVoiceApp(state: state));
+  unawaited(state.init());
+}
+
+class KeyspotVoiceApp extends StatelessWidget {
+  const KeyspotVoiceApp({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'keyspot Voice',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      home: HomeShell(state: state),
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.state});
+  final AppState state;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  StreamSubscription<String>? _toastSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _toastSub = widget.state.toasts.listen((msg) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+    });
+  }
+
+  @override
+  void dispose() {
+    _toastSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.state,
+      builder: (context, _) {
+        final s = widget.state;
+        final screens = [
+          TalkScreen(state: s),
+          TendersScreen(state: s),
+          SentScreen(state: s),
+          VoiceScreen(state: s),
+        ];
+        return Scaffold(
+          appBar: AppBar(
+            toolbarHeight: 64,
+            titleSpacing: 20,
+            title: Row(children: [
+              Image.asset('assets/keyspot_logo_white_wordmark.png', height: 24, semanticLabel: 'keyspot'),
+              const SizedBox(width: 10),
+              const Tag('Demo'),
+            ]),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: FilterChip(
+                  label: const Text('Fahrmodus'),
+                  selected: s.driveMode,
+                  onSelected: (_) => s.toggleDrive(),
+                  showCheckmark: false,
+                  avatar: Icon(Icons.directions_car_rounded, size: 18, color: s.driveMode ? Ks.navy : Ks.soft),
+                  selectedColor: Ks.lime,
+                  backgroundColor: Ks.card,
+                  side: const BorderSide(color: Ks.line),
+                  labelStyle: TextStyle(color: s.driveMode ? Ks.navy : Colors.white, fontWeight: FontWeight.w600),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(top: false, child: screens[s.driveMode ? 0 : s.tab]),
+          bottomNavigationBar: s.driveMode
+              ? null
+              : NavigationBar(
+                  selectedIndex: s.tab,
+                  onDestinationSelected: s.setTab,
+                  destinations: const [
+                    NavigationDestination(icon: Icon(Icons.mic_none_rounded), selectedIcon: Icon(Icons.mic_rounded), label: 'Sprechen'),
+                    NavigationDestination(icon: Icon(Icons.description_outlined), selectedIcon: Icon(Icons.description), label: 'Ausschreibungen'),
+                    NavigationDestination(icon: Icon(Icons.share_outlined), selectedIcon: Icon(Icons.share), label: 'Verteilt'),
+                    NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Stimme'),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}

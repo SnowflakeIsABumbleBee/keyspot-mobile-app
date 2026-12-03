@@ -1,0 +1,92 @@
+import 'dart:async';
+
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import '../config.dart';
+
+/// Mikrofon und Vorlesen an einer Stelle.
+///
+/// Die App bekommt vom Betriebssystem nur den erkannten Text. Es wird kein Ton
+/// gespeichert. Ist keine Spracherkennung da (zum Beispiel im Emulator ohne
+/// Google App), meldet [sttAvailable] false und die App spielt Beispielsätze ab.
+class VoiceService {
+  final SpeechToText _stt = SpeechToText();
+  final FlutterTts _tts = FlutterTts();
+
+  bool sttAvailable = false;
+  String? lastError;
+
+  /// Wird bei jeder Statusänderung der Erkennung aufgerufen
+  /// ("listening", "notListening", "done").
+  void Function(String status)? onStatus;
+  void Function(String error)? onError;
+
+  Future<void> init() async {
+    try {
+      sttAvailable = await _stt.initialize(
+        onStatus: (s) => onStatus?.call(s),
+        onError: (e) {
+          lastError = e.errorMsg;
+          onError?.call(e.errorMsg);
+        },
+      );
+    } catch (e) {
+      sttAvailable = false;
+      lastError = e.toString();
+    }
+    try {
+      await _tts.setLanguage(AppConfig.ttsLanguage);
+      await _tts.setSpeechRate(AppConfig.defaultSpeechRate);
+      await _tts.awaitSpeakCompletion(true);
+    } catch (_) {
+      // Vorlesen ist optional, die Karten stehen immer auch auf dem Schirm.
+    }
+  }
+
+  bool get isListening => _stt.isListening;
+
+  Future<void> listen({
+    required void Function(String words, bool isFinal) onResult,
+    void Function(double level)? onLevel,
+  }) async {
+    await _tts.stop();
+    await _stt.listen(
+      onResult: (r) => onResult(r.recognizedWords, r.finalResult),
+      onSoundLevelChange: onLevel,
+      listenOptions: SpeechListenOptions(
+        localeId: AppConfig.sttLocale,
+        listenFor: AppConfig.listenFor,
+        pauseFor: AppConfig.pauseFor,
+        partialResults: true,
+        listenMode: ListenMode.dictation,
+        cancelOnError: true,
+      ),
+    );
+  }
+
+  Future<void> stopListening() => _stt.stop();
+
+  Future<void> setRate(double rate) async {
+    try {
+      await _tts.setSpeechRate(rate);
+    } catch (_) {}
+  }
+
+  /// Spricht den Text und kommt zurück, wenn er fertig gesprochen ist.
+  /// false heißt: kein Vorlesen möglich, die App blättert dann nicht selbst weiter.
+  Future<bool> speak(String text) async {
+    try {
+      final r = await _tts.speak(text);
+      return r == 1 || r == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> stopSpeaking() async {
+    try {
+      await _tts.stop();
+    } catch (_) {}
+  }
+}
