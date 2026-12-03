@@ -29,6 +29,16 @@ class AppConfig {
   static const String serverUrl =
       String.fromEnvironment('KEYSPOT_SERVER', defaultValue: 'http://127.0.0.1:8765');
 
+  /// Microsoft Entra ID für „Mit Microsoft anmelden“ und Outlook (Microsoft Graph).
+  /// Leer heißt: simuliert. Die Client ID kommt aus einer App Registrierung im
+  /// Azure Portal des keyspot Tenants und wird beim Bauen mitgegeben:
+  /// flutter run --dart-define=KEYSPOT_MS_CLIENT_ID=...
+  /// Sie ist kein Geheimnis, ein Schlüssel wird für Apps nicht gebraucht.
+  static const String msClientId = String.fromEnvironment('KEYSPOT_MS_CLIENT_ID');
+  static const String msTenant = String.fromEnvironment('KEYSPOT_MS_TENANT', defaultValue: 'organizations');
+  static const List<String> msScopes = ['openid', 'profile', 'email', 'offline_access', 'User.Read', 'Calendars.Read'];
+  static bool get microsoftReady => msClientId.isNotEmpty;
+
   /// Google Sprachausgabe, im Emulator Image mit Play Store vorhanden.
   static const String ttsEngine = 'com.google.android.tts';
 }

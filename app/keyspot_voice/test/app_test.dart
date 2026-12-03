@@ -24,8 +24,8 @@ void main() {
 
     // Erst der Login, ohne Anmeldung keine App.
     expect(find.text('Mit Microsoft anmelden'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).at(0), 'vika.test@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'egal');
+    await tester.enterText(find.byType(TextField).at(0), 'vika.test@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'egal');
     await tester.tap(find.text('Anmelden').last);
     await tester.pumpAndSettle();
     expect(state.session?.name, 'Vika Test');

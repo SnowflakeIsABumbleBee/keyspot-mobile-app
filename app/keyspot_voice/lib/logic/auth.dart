@@ -58,7 +58,7 @@ String nameFromEmail(String email) {
   return parts.map((p) => p[0].toUpperCase() + p.substring(1).toLowerCase()).join(' ');
 }
 
-/// Simulierte Anmeldung. Jede gültige E-Mail mit irgendeinem Passwort klappt.
+/// Simulierte Anmeldung. Jede Eingabe klappt, es wird nichts geprüft oder verschickt.
 class AuthService {
   const AuthService({this.delay = const Duration(milliseconds: 900)});
   final Duration delay;
@@ -67,13 +67,14 @@ class AuthService {
   static const _demoRoles = ['User', 'RagUser'];
   static const _demoFeatures = ['Tender Feed', 'Screening', 'Revision', 'Verteilen'];
 
+  /// Vikas Vorgabe: Egal was eingetragen wird, die Anmeldung klappt.
   Future<Session> signIn(String email, String password) async {
-    final problem = validateEmail(email) ?? validatePassword(password);
-    if (problem != null) throw AuthError(problem);
     await Future<void>.delayed(delay);
+    final e = email.trim().isEmpty ? 'demo.nutzerin@keyspot.demo' : email.trim();
+    final name = nameFromEmail(e);
     return Session(
-      name: nameFromEmail(email),
-      email: email.trim().toLowerCase(),
+      name: name.isEmpty ? 'Demo Nutzerin' : name,
+      email: e.toLowerCase(),
       company: _demoCompany,
       roles: _demoRoles,
       features: _demoFeatures,
