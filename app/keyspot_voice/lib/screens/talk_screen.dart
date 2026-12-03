@@ -420,6 +420,52 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
+  /// Häufige Fragen: dieselbe Bedeutung, egal wie formuliert, mit Anzahl.
+  Widget _frequent() {
+    final s = widget.state;
+    final list = s.log.frequent();
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Icons.auto_awesome_rounded, size: 16, color: Ks.lime),
+          SizedBox(width: 6),
+          Text('DU FRAGST OFT', style: kicker),
+        ]),
+        const SizedBox(height: 8),
+        for (final f in list)
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => s.handle(f.question),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Container(
+                    width: 30,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(color: Ks.lime.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                    child: Text('${f.count}×', style: const TextStyle(color: Ks.lime, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(f.question, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      if (f.variants.length > 1)
+                        Text('${f.variants.length} Formulierungen', style: const TextStyle(color: Ks.muted, fontSize: 11)),
+                    ]),
+                  ),
+                  const Icon(Icons.north_east_rounded, size: 16, color: Ks.muted),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
   void _historySheet() {
     final s = widget.state;
     var query = '';
@@ -666,6 +712,10 @@ class _TalkScreenState extends State<TalkScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _bento(),
+        if (s.log.frequent().isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _frequent(),
+        ],
         const SizedBox(height: 14),
         SizedBox(
           height: 40,
