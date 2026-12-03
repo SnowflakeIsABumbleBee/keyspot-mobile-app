@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/demo_data.dart';
 import '../services/voice_service.dart';
+import 'auth.dart';
 import 'intent.dart';
 
 class SentItem {
@@ -15,9 +16,15 @@ class SentItem {
 
 /// Der ganze Zustand der App. Die Ansichten hören mit ListenableBuilder zu.
 class AppState extends ChangeNotifier {
-  AppState(this.voice);
+  AppState(this.voice, {this.auth = const AuthService()});
 
   final VoiceService voice;
+  final AuthService auth;
+
+  /// null heißt: nicht angemeldet, die App zeigt den Login.
+  Session? session;
+  bool signingIn = false;
+  String? signInError;
 
   int tab = 0;
   bool driveMode = false;
@@ -74,6 +81,47 @@ class AppState extends ChangeNotifier {
     if (code.contains('permission')) return 'Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.';
     if (code.contains('network')) return 'Keine Verbindung zur Spracherkennung.';
     return 'Die Spracherkennung hat gehakt. Nochmal versuchen.';
+  }
+
+  // ---------------- Anmelden und Abmelden ----------------
+
+  Future<void> signIn(String email, String password) => _signIn(() => auth.signIn(email, password));
+
+  Future<void> signInWithMicrosoft() => _signIn(auth.signInWithMicrosoft);
+
+  Future<void> _signIn(Future<Session> Function() call) async {
+    signingIn = true;
+    signInError = null;
+    notifyListeners();
+    try {
+      session = await call();
+    } on AuthError catch (e) {
+      signInError = e.message;
+    } finally {
+      signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  /// Meldet ab und vergisst alles aus dieser Sitzung.
+  Future<void> signOut() async {
+    _simTimer?.cancel();
+    if (listening && !simulated) await voice.stopListening();
+    await stopSpeaking();
+    session = null;
+    signInError = null;
+    tab = 0;
+    driveMode = false;
+    listening = false;
+    heard = '';
+    cards = null;
+    pending = null;
+    saved.clear();
+    sent.clear();
+    history.clear();
+    trainingHeard = '';
+    trainingResult = null;
+    notifyListeners();
   }
 
   void setTab(int i) {

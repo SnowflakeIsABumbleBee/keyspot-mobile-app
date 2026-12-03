@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'logic/app_state.dart';
+import 'screens/login_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/sent_screen.dart';
 import 'screens/talk_screen.dart';
 import 'screens/tenders_screen.dart';
@@ -18,9 +20,33 @@ void main() {
   unawaited(state.init());
 }
 
-class KeyspotVoiceApp extends StatelessWidget {
+class KeyspotVoiceApp extends StatefulWidget {
   const KeyspotVoiceApp({super.key, required this.state});
   final AppState state;
+
+  @override
+  State<KeyspotVoiceApp> createState() => _KeyspotVoiceAppState();
+}
+
+class _KeyspotVoiceAppState extends State<KeyspotVoiceApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<String>? _toastSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _toastSub = widget.state.toasts.listen((msg) {
+      _messenger.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+    });
+  }
+
+  @override
+  void dispose() {
+    _toastSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +54,14 @@ class KeyspotVoiceApp extends StatelessWidget {
       title: 'keyspot Voice',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      home: HomeShell(state: state),
+      scaffoldMessengerKey: _messenger,
+      // Ohne Anmeldung kommt man nicht in die App.
+      home: ListenableBuilder(
+        listenable: widget.state,
+        builder: (context, _) => widget.state.session == null
+            ? LoginScreen(state: widget.state)
+            : HomeShell(state: widget.state),
+      ),
     );
   }
 }
@@ -42,25 +75,6 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  StreamSubscription<String>? _toastSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _toastSub = widget.state.toasts.listen((msg) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(msg)));
-    });
-  }
-
-  @override
-  void dispose() {
-    _toastSub?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -83,6 +97,18 @@ class _HomeShellState extends State<HomeShell> {
               const Tag('Demo'),
             ]),
             actions: [
+              IconButton(
+                tooltip: 'Profil und Abmelden',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => ProfileScreen(state: s)),
+                ),
+                icon: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Ks.lime,
+                  child: Text(s.session?.initials ?? '?',
+                      style: const TextStyle(color: Ks.navy, fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 14),
                 child: FilterChip(

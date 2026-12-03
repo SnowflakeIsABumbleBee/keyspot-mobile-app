@@ -97,6 +97,9 @@ Klappt das Mikrofon im Emulator nicht, spielt der Knopf Beispielsätze ab. Unten
 
 ## Was du ausprobieren kannst
 
+- Zuerst kommt der Login. Er ist simuliert: irgendeine gültige E-Mail und irgendein Passwort, oder „Mit Microsoft anmelden“. Bitte kein echtes Passwort eingeben.
+- Oben rechts der runde Kreis mit deinen Initialen öffnet das Profil. Dort ist **Abmelden**.
+
 - Großen Knopf tippen, sprechen, nochmal tippen. Zum Beispiel:
   - „Was gibt es Neues an Ausschreibungen?“
   - „Bereite mich auf mein nächstes Meeting vor“
@@ -123,4 +126,4 @@ flutter analyze
 flutter test
 ```
 
-Beide sollten ohne Fehler durchlaufen (Stand 03.12.2026: keine Hinweise, 11 Tests grün).
+Beide sollten ohne Fehler durchlaufen (Stand 03.12.2026: keine Hinweise, 15 Tests grün).

@@ -13,7 +13,9 @@ So startest du die App auf deinem Windows Rechner: siehe [ANLEITUNG.md](ANLEITUN
 
 | Datei | Inhalt |
 |---|---|
-| `lib/main.dart` | Start, Kopfzeile mit Fahrmodus, untere Leiste mit vier Reitern |
+| `lib/main.dart` | Start, Login davor, Kopfzeile mit Profil und Fahrmodus, untere Leiste mit vier Reitern |
+| `lib/logic/auth.dart` | simulierte Anmeldung wie auf der keyspot Plattform (E-Mail und Passwort oder Microsoft) |
+| `lib/screens/login_screen.dart`, `profile_screen.dart` | Login, Profil mit Rollen und Abmelden |
 | `lib/config.dart` | Einstellungen: Sprache, Vorlesetempo, Zuhördauer |
 | `lib/theme.dart` | keyspot Farben, bewusst nur dunkel |
 | `lib/data/demo_data.dart` | erfundene Beispieldaten |
@@ -22,7 +24,7 @@ So startest du die App auf deinem Windows Rechner: siehe [ANLEITUNG.md](ANLEITUN
 | `lib/services/voice_service.dart` | Mikrofon (speech_to_text) und Vorlesen (flutter_tts) |
 | `lib/screens/` | Sprechen, Ausschreibungen, Verteilt, Stimme |
 | `lib/widgets/widgets.dart` | Sprechknopf, Karte, Punktekreis, Fundstelle |
-| `test/` | 10 Logiktests und ein Oberflächentest |
+| `test/` | Logiktests, Anmeldetests und zwei Oberflächentests |
 
 ## Abhängigkeiten
 
@@ -43,3 +45,4 @@ flutter test
 A1 keyspot bietet eine Schnittstelle für die App. A2 Verteilt wird als Aufgabe mit Push Nachricht statt Mail.
 A3 keyspot kennt Teams und Personen des Kunden. A4 Das Briefing kennt den Kalender. A5 Nichts wird ohne
 „Ja, senden“ verschickt. A6 Fahrmodus, später CarPlay und Android Auto.
+A7 Die App meldet sich mit demselben keyspot Konto an wie die Plattform (E-Mail und Passwort mit JWT, oder Microsoft Entra). Im Prototyp ist das simuliert.

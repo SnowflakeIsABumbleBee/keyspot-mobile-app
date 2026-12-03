@@ -29,7 +29,7 @@ class _TalkScreenState extends State<TalkScreen> {
   String get _greeting {
     final h = DateTime.now().hour;
     final hello = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
-    return '$hello, ${AppConfig.userName}';
+    return '$hello, ${widget.state.session?.firstName ?? AppConfig.userName}';
   }
 
   void _scrollToAnswerIfNew() {
