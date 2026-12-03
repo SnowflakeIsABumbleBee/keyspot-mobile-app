@@ -15,6 +15,7 @@ import 'conversation.dart';
 import 'intent.dart';
 import 'offer.dart';
 import 'package_qa.dart';
+import 'question_log.dart';
 
 class SentItem {
   const SentItem(this.item, this.tender, this.time);
@@ -100,6 +101,11 @@ class AppState extends ChangeNotifier {
   final List<SentItem> sent = [];
   final List<String> history = [];
 
+  /// Alle Fragen mit Antworten, durchsuchbar, liegt verschlüsselt auf dem Handy.
+  final QuestionLog log = QuestionLog();
+  String? _askedText;
+  List<String> _askedTopics = const [];
+
   /// Meldungen für die SnackBar.
   final StreamController<String> _toasts = StreamController.broadcast();
   Stream<String> get toasts => _toasts.stream;
@@ -164,6 +170,7 @@ class AppState extends ChangeNotifier {
             {'teil': e.item.part.title, 'person': e.item.person.key, 'ausschreibung': e.tender, 'zeit': e.time.toIso8601String()},
         ],
         'verlauf': history,
+        'fragen': log.toJson(),
         'angebot': {
           'ausschreibung': offer.tenderId,
           'posten': {for (final i in offer.items) i.id: {'status': i.status.name, 'notiz': i.note}},
@@ -191,6 +198,7 @@ class AppState extends ChangeNotifier {
       history
         ..clear()
         ..addAll([for (final x in (d['verlauf'] as List? ?? const [])) '$x']);
+      log.load(d['fragen']);
       _applyOffer(d['angebot'] as Map<String, dynamic>?);
       sync.lastSync = DateTime.tryParse('${d['zuletzt_synchronisiert']}');
     } catch (_) {}
@@ -347,6 +355,8 @@ class AppState extends ChangeNotifier {
 
   void _remember(String text) {
     heard = text;
+    _askedText = text;
+    _askedTopics = const [];
     history.insert(0, text);
     if (history.length > 8) history.removeLast();
   }
@@ -605,6 +615,7 @@ class AppState extends ChangeNotifier {
     saved.clear();
     sent.clear();
     history.clear();
+    log.entries.clear();
     trainingHeard = '';
     trainingResult = null;
     notifyListeners();
@@ -748,6 +759,7 @@ class AppState extends ChangeNotifier {
     final r = packageQuestion(text, package, qaMemory);
     if (r == null) return false;
     _remember(text);
+    _askedTopics = r.topics;
     pending = null;
     _showCards(r.cards, followUps: r.followUps);
     return true;
@@ -798,6 +810,7 @@ class AppState extends ChangeNotifier {
       case StepReply(:final delta):
         step(delta);
       case PlanReply(:final plan):
+        _logAnswer(plan.spoken, 'Verteilplan');
         pending = plan;
         cards = null;
         tab = 0;
@@ -814,11 +827,28 @@ class AppState extends ChangeNotifier {
 
   void _showCards(List<InfoCard> list, {List<String> followUps = const []}) {
     this.followUps = followUps;
+    if (list.isNotEmpty) {
+      final c = list.first;
+      _logAnswer([c.big, ?c.small].join('. '), c.source ?? '');
+    }
     cards = list;
     cardIndex = 0;
     tab = 0;
     notifyListeners();
     readFrom(0);
+  }
+
+  void _logAnswer(String answer, String source) {
+    final q = _askedText;
+    if (q == null || q.trim().isEmpty) return;
+    _askedText = null;
+    log.add(Asked(
+      question: q.trim(),
+      answer: answer,
+      source: source,
+      time: DateTime.now(),
+      meaning: QuestionLog.meaningOf(q, topics: _askedTopics),
+    ));
   }
 
   void step(int delta) {

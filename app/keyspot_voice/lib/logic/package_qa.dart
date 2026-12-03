@@ -297,8 +297,11 @@ class QaMemory {
 }
 
 class QaReply {
-  const QaReply(this.cards, {this.followUps = const []});
+  const QaReply(this.cards, {this.followUps = const [], this.topics = const []});
   final List<InfoCard> cards;
+
+  /// Themen der Antwort, damit gleiche Fragen erkannt werden.
+  final List<String> topics;
   final List<String> followUps;
 }
 
@@ -421,7 +424,7 @@ QaReply? packageQuestion(String text, Package p, QaMemory memory) {
     follow.addAll(f.follow);
   }
   final asked = keys.map((k) => p.fact(k)!.label.toLowerCase()).toSet();
-  return QaReply(cards, followUps: [
+  return QaReply(cards, topics: keys.toSet().toList(), followUps: [
     for (final q in follow.toSet())
       if (!asked.any((a) => q.toLowerCase().contains(a))) q,
   ].take(3).toList());

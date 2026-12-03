@@ -357,7 +357,7 @@ class _TalkScreenState extends State<TalkScreen> {
                   ),
                 ),
               ),
-              if (s.history.isNotEmpty)
+              if (s.history.isNotEmpty || s.log.entries.isNotEmpty)
                 IconButton(
                   tooltip: 'Zuletzt gesagt',
                   onPressed: _historySheet,
@@ -422,30 +422,88 @@ class _TalkScreenState extends State<TalkScreen> {
 
   void _historySheet() {
     final s = widget.state;
+    var query = '';
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Ks.navy,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Zuletzt gesagt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            ),
-            for (final h in s.history)
-              ListTile(
-                leading: const Icon(Icons.replay_rounded, color: Ks.muted),
-                title: Text(h, style: const TextStyle(color: Ks.soft, fontSize: 14)),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  s.handle(h);
-                },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final found = s.log.search(query);
+          String day(DateTime t) {
+            final now = DateTime.now();
+            final d = DateTime(t.year, t.month, t.day);
+            final diff = DateTime(now.year, now.month, now.day).difference(d).inDays;
+            return diff == 0 ? 'Heute' : diff == 1 ? 'Gestern' : '${t.day}.${t.month}.${t.year}';
+          }
+
+          final children = <Widget>[];
+          String? lastDay;
+          for (final e in found) {
+            final d = day(e.time);
+            if (d != lastDay) {
+              lastDay = d;
+              children.add(Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Text(d.toUpperCase(), style: kicker),
+              ));
+            }
+            children.add(ListTile(
+              leading: const Icon(Icons.chat_bubble_outline_rounded, color: Ks.lime, size: 20),
+              title: Text(e.question, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              subtitle: Text(
+                '${e.answer}${e.source.isEmpty ? '' : '  ·  ${e.source}'}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Ks.muted, fontSize: 12),
               ),
-          ],
-        ),
+              trailing: Text(
+                '${e.time.hour.toString().padLeft(2, '0')}:${e.time.minute.toString().padLeft(2, '0')}',
+                style: const TextStyle(color: Ks.muted, fontSize: 11),
+              ),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                s.handle(e.question);
+              },
+            ));
+          }
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.75,
+            maxChildSize: 0.95,
+            builder: (ctx, controller) => Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  const Expanded(child: Text('Deine Fragen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+                  Text('${s.log.entries.length} gespeichert', style: mutedStyle),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SearchBar(
+                  hintText: 'Im Verlauf suchen, zum Beispiel Frist',
+                  leading: const Icon(Icons.search_rounded),
+                  onChanged: (v) => setSheet(() => query = v),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Row(children: [
+                  Icon(Icons.lock_outline_rounded, size: 14, color: Ks.muted),
+                  SizedBox(width: 6),
+                  Text('Liegt verschlüsselt nur auf diesem Handy', style: TextStyle(color: Ks.muted, fontSize: 12)),
+                ]),
+              ),
+              Expanded(
+                child: found.isEmpty
+                    ? Center(child: Text(query.isEmpty ? 'Noch keine Fragen gestellt.' : 'Nichts gefunden zu „$query“.', style: mutedStyle))
+                    : ListView(controller: controller, padding: const EdgeInsets.only(bottom: 16), children: children),
+              ),
+            ]),
+          );
+        },
       ),
     );
   }
