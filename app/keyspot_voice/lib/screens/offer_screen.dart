@@ -36,7 +36,27 @@ class OfferScreen extends StatelessWidget {
           const SizedBox(height: 14),
           GlassPanel(
             child: Row(children: [
-              ScoreRing(score: (o.progress * 100).round(), size: 72),
+              SizedBox(
+                width: 72,
+                height: 72,
+                child: Stack(alignment: Alignment.center, children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: o.progress),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: v,
+                        strokeWidth: 7,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.white12,
+                        color: Ks.lime,
+                      ),
+                    ),
+                  ),
+                  Text('${o.done}/${o.items.length}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                ]),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

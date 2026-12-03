@@ -144,7 +144,7 @@ class _HomeShellState extends State<HomeShell> {
                         child: const Icon(Icons.description_outlined),
                       ),
                       selectedIcon: const Icon(Icons.description),
-                      label: 'Ausschreibungen',
+                      label: 'Treffer',
                     ),
                     NavigationDestination(
                       icon: Badge(
