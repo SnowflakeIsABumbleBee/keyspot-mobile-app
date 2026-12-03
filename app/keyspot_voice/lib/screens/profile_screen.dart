@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/app_state.dart';
+import '../services/app_exit.dart';
 import '../theme.dart';
 import '../widgets/widgets.dart';
 
@@ -64,9 +65,10 @@ class ProfileScreen extends StatelessWidget {
                 onPressed: () async {
                   Navigator.of(context).pop();
                   await state.signOut();
+                  await closeAppAfterSignOut();
                 },
                 icon: const Icon(Icons.logout_rounded),
-                label: const Text('Abmelden'),
+                label: Text(closesOnSignOut ? 'Abmelden und App schließen' : 'Abmelden'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Ks.red,
                   side: const BorderSide(color: Ks.red),
@@ -76,7 +78,10 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text('Beim Abmelden werden Verlauf und Verteilliste dieser Sitzung gelöscht.',
+              Text(
+                  closesOnSignOut
+                      ? 'Verlauf und Verteilliste dieser Sitzung werden gelöscht, danach schließt sich die App.'
+                      : 'Verlauf und Verteilliste dieser Sitzung werden gelöscht.',
                   textAlign: TextAlign.center, style: TextStyle(color: Ks.muted, fontSize: 12)),
             ],
           ),

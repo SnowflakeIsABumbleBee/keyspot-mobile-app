@@ -92,7 +92,9 @@ class _HomeShellState extends State<HomeShell> {
             toolbarHeight: 64,
             titleSpacing: 20,
             title: Row(children: [
-              Image.asset('assets/keyspot_logo_white_wordmark.png', height: 24, semanticLabel: 'keyspot'),
+              Image.asset('assets/app_icon.png', width: 32, height: 32, semanticLabel: 'keyspot Voice Symbol'),
+              const SizedBox(width: 10),
+              Image.asset('assets/keyspot_logo_white_wordmark.png', height: 20, semanticLabel: 'keyspot'),
               const SizedBox(width: 10),
               const Tag('Demo'),
             ]),

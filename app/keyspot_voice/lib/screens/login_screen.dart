@@ -57,7 +57,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Image.asset('assets/keyspot_logo_white_wordmark.png', height: 40, semanticLabel: 'keyspot'),
+                      Center(child: Image.asset('assets/app_icon.png', width: 96, height: 96, semanticLabel: 'keyspot Voice Symbol')),
+                      const SizedBox(height: 20),
+                      Image.asset('assets/keyspot_logo_white_wordmark.png', height: 34, semanticLabel: 'keyspot'),
                       const SizedBox(height: 10),
                       const Text('VOICE', textAlign: TextAlign.center, style: kicker),
                       const SizedBox(height: 32),

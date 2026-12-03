@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Demo Nutzerin'), findsOneWidget);
 
-    await tester.tap(find.text('Abmelden'));
+    await tester.tap(find.byIcon(Icons.logout_rounded));
     await tester.pumpAndSettle();
     expect(state.session, isNull);
     expect(state.sent, isEmpty);
