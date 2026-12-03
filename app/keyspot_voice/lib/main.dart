@@ -112,18 +112,16 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: FilterChip(
-                  label: const Text('Fahrmodus'),
-                  selected: s.driveMode,
-                  onSelected: (_) => s.toggleDrive(),
-                  showCheckmark: false,
-                  avatar: Icon(Icons.directions_car_rounded, size: 18, color: s.driveMode ? Ks.navy : Ks.soft),
-                  selectedColor: Ks.lime,
-                  backgroundColor: Ks.card,
-                  side: const BorderSide(color: Ks.line),
-                  labelStyle: TextStyle(color: s.driveMode ? Ks.navy : Colors.white, fontWeight: FontWeight.w600),
-                  shape: const StadiumBorder(),
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton.filledTonal(
+                  tooltip: s.driveMode ? 'Fahrmodus beenden' : 'Fahrmodus',
+                  isSelected: s.driveMode,
+                  onPressed: s.toggleDrive,
+                  style: IconButton.styleFrom(
+                    backgroundColor: s.driveMode ? Ks.lime : Ks.card,
+                    foregroundColor: s.driveMode ? Ks.navy : Ks.soft,
+                  ),
+                  icon: const Icon(Icons.directions_car_rounded),
                 ),
               ),
             ],

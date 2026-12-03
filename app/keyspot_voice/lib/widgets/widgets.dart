@@ -176,7 +176,10 @@ class AnswerCard extends StatelessWidget {
                     style: const TextStyle(color: Ks.soft, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
                 const SizedBox(height: 8),
                 Text(card.big,
-                    style: TextStyle(fontSize: large ? 32 : 26, fontWeight: FontWeight.w700, height: 1.15)),
+                    style: TextStyle(
+                        fontSize: card.big.length > 70 ? (large ? 24 : 19) : (large ? 32 : 26),
+                        fontWeight: card.big.length > 70 ? FontWeight.w600 : FontWeight.w700,
+                        height: card.big.length > 70 ? 1.35 : 1.15)),
                 if (card.small != null) ...[
                   const SizedBox(height: 8),
                   Text(card.small!, style: const TextStyle(color: Ks.soft, fontSize: 15)),

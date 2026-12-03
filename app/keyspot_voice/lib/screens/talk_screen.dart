@@ -1,9 +1,12 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/voice_orb.dart';
 import '../widgets/widgets.dart';
 
 /// Startansicht: großer Knopf, darunter die Antwort.
@@ -50,96 +53,266 @@ class _TalkScreenState extends State<TalkScreen> {
   Widget build(BuildContext context) {
     final s = widget.state;
     _scrollToAnswerIfNew();
-    final hint = s.thinking
-        ? 'keyspot denkt nach ...'
+    final status = s.recordStatus.isNotEmpty
+        ? s.recordStatus
+        : s.thinking
+        ? 'keyspot denkt nach …'
         : s.listening
-        ? 'Ich höre zu. Nach gut zwei Sekunden Pause geht es von selbst weiter.'
+        ? 'Ich höre zu …'
         : s.server.available
-            ? 'Tippen und sprechen.'
-            : s.voice.sttAvailable
-            ? 'Tippen, sprechen, nochmal tippen.'
-            : 'Kein Mikrofon erkannt: Tippen spielt einen Beispielsatz ab.';
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        ? 'Tippen oder „keyspot“ sagen'
+        : s.voice.sttAvailable
+        ? 'Tippen, sprechen, nochmal tippen'
+        : 'Tippen spielt einen Beispielsatz ab';
+    return Stack(
       children: [
-        if (!s.driveMode) ...[
-          Text(_greeting, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-          const Text('Was soll ich für dich vorbereiten?', style: mutedStyle),
-        ],
-        const SizedBox(height: 8),
-        Center(
-          child: TalkButton(
-            listening: s.listening,
-            onPressed: s.pressTalk,
-            size: s.driveMode ? 250 : 190,
-          ),
-        ),
-        LevelBars(active: s.listening, level: s.level),
-        const SizedBox(height: 10),
-        Text(
-          s.heard.isEmpty ? 'Sag zum Beispiel: „Was gibt es Neues?“' : s.heard,
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 17, color: s.heard.isEmpty ? Ks.muted : Ks.soft, fontWeight: FontWeight.w500),
-        ),
-        if (s.recordStatus.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(s.recordStatus,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: s.listening ? Ks.lime : Ks.soft, fontSize: 14, fontWeight: FontWeight.w600)),
-        ],
-        const SizedBox(height: 6),
-        Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Ks.muted, fontSize: 12)),
-        if (s.server.available) ...[
-          const SizedBox(height: 10),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: s.wakeWord,
-                  onChanged: s.setWakeWord,
-                  activeThumbColor: Ks.lime,
-                  title: const Text('Weckwort „keyspot“', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Wie „Hey Google“: „keyspot, hol mir neue Ausschreibungen“.',
-                      style: TextStyle(color: Ks.muted, fontSize: 12)),
-                ),
-                if (s.wakeWord)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'Datenschutz: Das Mikrofon hört dauerhaft mit, solange der Schalter an ist. '
-                      'Kurze Abschnitte gehen nur an deinen eigenen PC. Abschnitte ohne „keyspot“ '
-                      'werden sofort gelöscht, nur Sätze mit Weckwort landen im Aufnahmeordner.',
-                      style: TextStyle(color: Ks.warn, fontSize: 12),
-                    ),
-                  ),
-              ],
+        ListView(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, s.driveMode ? 24 : 110),
+          children: [
+            if (!s.driveMode) ...[
+              _statusRow(),
+              const SizedBox(height: 14),
+              Text(_greeting, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+              const Text('Was soll ich für dich vorbereiten?', style: TextStyle(color: Ks.muted, fontSize: 15)),
+            ],
+            Center(child: VoiceOrb(state: s, onPressed: s.pressTalk, size: s.driveMode ? 240 : 170)),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                s.heard.isEmpty ? '' : '„${s.heard}“',
+                key: ValueKey(s.heard),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w500, height: 1.3),
+              ),
             ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        KeyedSubtree(key: _answerKey, child: _answer(context)),
-        if (!s.driveMode) ...[
-          const SizedBox(height: 14),
-          _typedInput(),
-          if (s.history.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            const Text('ZULETZT GESAGT', style: TextStyle(color: Ks.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
-            for (final h in s.history.take(4))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(h, style: const TextStyle(color: Ks.soft, fontSize: 13)),
+            const SizedBox(height: 6),
+            Text(status,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: s.listening ? Ks.lime : Ks.muted, fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2)),
+            if (s.thinking) ...[
+              const SizedBox(height: 10),
+              const Center(
+                child: SizedBox(width: 140, child: LinearProgressIndicator(minHeight: 4, borderRadius: BorderRadius.all(Radius.circular(2)))),
+              ),
+            ],
+            const SizedBox(height: 20),
+            KeyedSubtree(key: _answerKey, child: _answer(context)),
+            if (s.driveMode)
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Text('Fahrmodus: nur sprechen und hören.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Ks.muted, fontSize: 12)),
               ),
           ],
-        ] else
-          const Padding(
-            padding: EdgeInsets.only(top: 14),
-            child: Text('Fahrmodus: nur sprechen und hören. Das Handy bleibt in der Halterung.',
-                textAlign: TextAlign.center, style: TextStyle(color: Ks.muted, fontSize: 12)),
-          ),
+        ),
+        if (!s.driveMode) Positioned(left: 16, right: 16, bottom: 14, child: _floatingToolbar()),
       ],
+    );
+  }
+
+  /// Kleine Statuspillen oben: Verbindung zum eigenen PC und Weckwort.
+  Widget _statusRow() {
+    final s = widget.state;
+    final online = s.server.available;
+    return Row(children: [
+      _pill(
+        icon: Icons.circle,
+        iconColor: online ? Ks.lime : Ks.warn,
+        iconSize: 9,
+        label: online ? 'Lokal verbunden' : 'Ohne Server',
+      ),
+      const SizedBox(width: 8),
+      if (online)
+        _pill(
+          icon: s.wakeWord ? Icons.hearing_rounded : Icons.hearing_disabled_rounded,
+          iconColor: s.wakeWord ? Ks.navy : Ks.soft,
+          label: s.wakeWord ? 'Hört auf „keyspot“' : 'Weckwort aus',
+          selected: s.wakeWord,
+          onTap: () => s.setWakeWord(!s.wakeWord),
+        ),
+      const Spacer(),
+      if (online)
+        IconButton(
+          tooltip: 'Was passiert mit meinen Aufnahmen?',
+          onPressed: _privacySheet,
+          icon: const Icon(Icons.shield_outlined, color: Ks.muted, size: 20),
+        ),
+    ]);
+  }
+
+  Widget _pill({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    double iconSize = 16,
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
+    return Material(
+      color: selected ? Ks.lime : Ks.card,
+      shape: StadiumBorder(side: BorderSide(color: selected ? Ks.lime : Ks.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: iconSize, color: iconColor),
+            const SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(color: selected ? Ks.navy : Ks.soft, fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _privacySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Ks.navy,
+      builder: (_) => const Padding(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 32),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Deine Aufnahmen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          SizedBox(height: 10),
+          Text(
+            'Alles bleibt auf deinem eigenen PC. Spracherkennung und Gemma laufen dort lokal. '
+            'Mit Weckwort hört das Mikrofon dauerhaft mit. Abschnitte ohne „keyspot“ werden sofort gelöscht, '
+            'nur Sätze mit Weckwort landen im Aufnahmeordner.',
+            style: TextStyle(color: Ks.soft, fontSize: 15, height: 1.4),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Schwebende Werkzeugleiste unten (Material 3 Expressive Floating Toolbar):
+  /// Tippen statt Sprechen, Beispiele, Verlauf und Vorlesen stoppen.
+  Widget _floatingToolbar() {
+    final s = widget.state;
+    void submit() {
+      final v = _input.text.trim();
+      if (v.isEmpty) return;
+      _input.clear();
+      FocusScope.of(context).unfocus();
+      s.handle(v);
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: const Color(0xCC0A3247),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: Ks.line),
+            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 24, offset: Offset(0, 10))],
+          ),
+          child: Row(children: [
+            IconButton(
+              tooltip: 'Beispiele',
+              onPressed: _examplesSheet,
+              icon: const Icon(Icons.lightbulb_outline_rounded, color: Ks.soft),
+            ),
+            Expanded(
+              child: TextField(
+                controller: _input,
+                onSubmitted: (_) => submit(),
+                textInputAction: TextInputAction.send,
+                style: const TextStyle(fontSize: 15),
+                decoration: const InputDecoration(
+                  hintText: 'Frag keyspot …',
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+            if (s.history.isNotEmpty)
+              IconButton(
+                tooltip: 'Zuletzt gesagt',
+                onPressed: _historySheet,
+                icon: const Icon(Icons.history_rounded, color: Ks.soft),
+              ),
+            IconButton.filled(
+              tooltip: 'Senden',
+              onPressed: submit,
+              style: IconButton.styleFrom(backgroundColor: Ks.lime, foregroundColor: Ks.navy, fixedSize: const Size(48, 48)),
+              icon: const Icon(Icons.arrow_upward_rounded),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _examplesSheet() {
+    final s = widget.state;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Ks.navy,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Frag zum Beispiel', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in exampleCommands)
+                ActionChip(
+                  label: Text(c),
+                  labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
+                  backgroundColor: Ks.card,
+                  side: const BorderSide(color: Ks.line),
+                  shape: const StadiumBorder(),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    s.handle(c);
+                  },
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  void _historySheet() {
+    final s = widget.state;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Ks.navy,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Zuletzt gesagt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            ),
+            for (final h in s.history)
+              ListTile(
+                leading: const Icon(Icons.replay_rounded, color: Ks.muted),
+                title: Text(h, style: const TextStyle(color: Ks.soft, fontSize: 14)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  s.handle(h);
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -256,91 +429,78 @@ class _TalkScreenState extends State<TalkScreen> {
               ),
           ]),
           const SizedBox(height: 10),
-          Row(children: [
-            _ctrl(Icons.chevron_left_rounded, 'Zurück', s.cardIndex > 0 ? () => s.step(-1) : null),
-            const SizedBox(width: 8),
-            _ctrl(Icons.volume_up_rounded, 'Vorlesen', () => s.readFrom(s.cardIndex, force: true)),
-            const SizedBox(width: 8),
-            _ctrl(Icons.chevron_right_rounded, 'Weiter', s.cardIndex < cards.length - 1 ? () => s.step(1) : null, main: true),
+          _buttonGroup([
+            (Icons.chevron_left_rounded, 'Zurück', s.cardIndex > 0 ? () => s.step(-1) : null, false),
+            (Icons.volume_up_rounded, 'Vorlesen', () => s.readFrom(s.cardIndex, force: true), false),
+            (Icons.volume_off_rounded, 'Stopp', () => s.voice.stopSpeaking(), false),
+            (Icons.chevron_right_rounded, 'Weiter', s.cardIndex < cards.length - 1 ? () => s.step(1) : null, true),
           ]),
         ],
       );
     }
     if (s.driveMode) return const SizedBox.shrink();
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final c in sampleCommands.take(3))
-          ActionChip(
-            label: Text(c.replaceAll(' an Ausschreibungen?', '').replaceAll('?', '')),
-            labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
-            backgroundColor: Ks.card,
-            side: const BorderSide(color: Ks.line),
-            shape: const StadiumBorder(),
-            onPressed: () => s.handle(c),
-          ),
-      ],
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final c in exampleCommands.take(5))
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(
+                avatar: const Icon(Icons.north_east_rounded, size: 16, color: Ks.lime),
+                label: Text(c),
+                labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
+                backgroundColor: Ks.card,
+                side: const BorderSide(color: Ks.line),
+                shape: const StadiumBorder(),
+                onPressed: () => s.handle(c),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _ctrl(IconData icon, String label, VoidCallback? onTap, {bool main = false}) {
-    return Expanded(
-      child: Material(
-        color: main ? Ks.lime : Ks.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: main ? Ks.lime : Ks.line),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? 0.4 : 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(children: [
-                Icon(icon, color: main ? Ks.navy : Colors.white),
-                const SizedBox(height: 2),
-                Text(label, style: TextStyle(color: main ? Ks.navy : Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
-              ]),
+  /// Verbundene Knopfgruppe (Material 3 Expressive Button Group):
+  /// innen kleine Ecken, außen ganz rund.
+  Widget _buttonGroup(List<(IconData, String, VoidCallback?, bool)> items) {
+    return Row(children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) const SizedBox(width: 3),
+        Expanded(
+          flex: items[i].$4 ? 2 : 1,
+          child: Material(
+            color: items[i].$4 ? Ks.lime : Ks.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(
+                left: Radius.circular(i == 0 ? 28 : 8),
+                right: Radius.circular(i == items.length - 1 ? 28 : 8),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: items[i].$3,
+              child: Opacity(
+                opacity: items[i].$3 == null ? 0.35 : 1,
+                child: Tooltip(
+                  message: items[i].$2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(items[i].$1, color: items[i].$4 ? Ks.navy : Colors.white),
+                      if (items[i].$4) ...[
+                        const SizedBox(width: 4),
+                        Text(items[i].$2, style: const TextStyle(color: Ks.navy, fontWeight: FontWeight.w800)),
+                      ],
+                    ]),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _typedInput() {
-    void submit() {
-      final v = _input.text.trim();
-      if (v.isEmpty) return;
-      _input.clear();
-      FocusScope.of(context).unfocus();
-      widget.state.handle(v);
-    }
-
-    return Row(children: [
-      Expanded(
-        child: TextField(
-          controller: _input,
-          onSubmitted: (_) => submit(),
-          textInputAction: TextInputAction.send,
-          decoration: const InputDecoration(hintText: 'Oder hier tippen', isDense: true),
-        ),
-      ),
-      const SizedBox(width: 8),
-      FilledButton(
-        onPressed: submit,
-        style: FilledButton.styleFrom(
-          backgroundColor: Ks.petrol,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
-        child: const Text('Los'),
-      ),
+      ],
     ]);
   }
 }
