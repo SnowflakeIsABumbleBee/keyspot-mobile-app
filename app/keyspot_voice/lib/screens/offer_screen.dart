@@ -1,0 +1,272 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../logic/app_state.dart';
+import '../logic/offer.dart';
+import '../theme.dart';
+import '../widgets/fx.dart';
+import '../widgets/widgets.dart';
+
+/// Angebots Cockpit: vom Fund bis zur Abgabe, unterwegs steuerbar.
+class OfferScreen extends StatelessWidget {
+  const OfferScreen({super.key, required this.state});
+  final AppState state;
+
+  static const _commands = [
+    'Wie weit ist das Angebot?',
+    'Sollen wir mitbieten?',
+    'Rechne mit 4 Prozent Marge',
+    'Bieterfrage: Gilt der Deckel der Vertragsstrafe auch für Los 2?',
+    'Frag die Nachunternehmer an',
+    'Hol die Freigabe von Elena',
+    'Erinnere Jonas',
+    'Bauzeitenplan ist fertig',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final o = state.offer;
+    final t = o.tender;
+    return FadeEdges(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        children: [
+          const Text('Angebot', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+          Text(t?.title ?? '', style: mutedStyle),
+          const SizedBox(height: 14),
+          GlassPanel(
+            child: Row(children: [
+              SizedBox(
+                width: 72,
+                height: 72,
+                child: Stack(alignment: Alignment.center, children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: o.progress),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: v,
+                        strokeWidth: 7,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.white12,
+                        color: Ks.lime,
+                      ),
+                    ),
+                  ),
+                  Text('${o.done}/${o.items.length}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                ]),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${o.done} von ${o.items.length} Posten fertig',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    if (t != null) CountdownChip(daysLeft: t.daysLeft),
+                    const SizedBox(width: 8),
+                    if (o.critical.isNotEmpty) Tag('${o.critical.length} kritisch'),
+                  ]),
+                  const SizedBox(height: 8),
+                  AvatarStack([for (final m in team.skip(1)) m.initials], size: 26),
+                ]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final c in _commands)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.mic_none_rounded, size: 16, color: Ks.lime),
+                    label: Text(c),
+                    labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
+                    backgroundColor: Ks.card,
+                    side: const BorderSide(color: Ks.line),
+                    shape: const StadiumBorder(),
+                    onPressed: () => state.handle(c),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          _goNoGo(o),
+          const SizedBox(height: 14),
+          _calculation(context, o),
+          for (final g in o.groups) ...[
+            const SizedBox(height: 18),
+            Text(g.toUpperCase(), style: kicker),
+            const SizedBox(height: 6),
+            for (final (i, item) in o.items.where((x) => x.group == g).indexed)
+              Stagger(index: i, child: _item(item)),
+          ],
+          if (o.questions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            const Text('BIETERFRAGEN IM ENTWURF', style: kicker),
+            for (final q in o.questions)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: GlassPanel(radius: 14, padding: const EdgeInsets.all(12), child: Text(q, style: const TextStyle(color: Ks.soft))),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _goNoGo(Offer o) {
+    final s = o.goScores;
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Expanded(child: Text('GO ODER NO GO', style: kicker)),
+          Tag('Go', ok: true),
+        ]),
+        const SizedBox(height: 10),
+        for (final e in s.entries) ...[
+          Row(children: [
+            Expanded(child: Text(e.key, style: const TextStyle(color: Ks.soft, fontSize: 13))),
+            Text('${e.value}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 4),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: e.value / 100),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => LinearProgressIndicator(
+              value: v,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+              backgroundColor: Colors.white10,
+              color: e.value >= 70 ? Ks.lime : e.value >= 50 ? Ks.warn : Ks.red,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ]),
+    );
+  }
+
+  Widget _calculation(BuildContext context, Offer o) {
+    final c = o.calc;
+    final parts = <(String, double, Color)>[
+      ('Material', c.material, Ks.blue),
+      ('Lohn', c.labour, const Color(0xFF7FE3FF)),
+      ('Nachunternehmer', c.subcontractors, const Color(0xFFB98CFF)),
+      ('Baustelle', c.siteOverhead, Ks.soft),
+      ('Zuschläge', c.overhead + c.risk, Ks.warn),
+      ('Gewinn', c.margin, Ks.lime),
+    ];
+    final diff = c.vsEstimatePct;
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('KALKULATION', style: kicker),
+        const SizedBox(height: 6),
+        Text(euro(c.total), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        Text(
+          diff > 0 ? '${pct(diff)} über Schätzwert ${euro(c.estimate)}' : '${pct(-diff)} unter Schätzwert ${euro(c.estimate)}',
+          style: TextStyle(color: diff > 3 ? Ks.warn : Ks.lime, fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        // Gestapelter Balken
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            height: 12,
+            child: Row(children: [
+              for (final p in parts) Expanded(flex: (p.$2 / 1000).round(), child: Container(color: p.$3)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 12, runSpacing: 4, children: [
+          for (final p in parts)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
+              const SizedBox(width: 4),
+              Text('${p.$1} ${euro(p.$2)}', style: const TextStyle(color: Ks.soft, fontSize: 11)),
+            ]),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          const Text('Marge', style: TextStyle(color: Ks.soft)),
+          Expanded(
+            child: Slider(
+              value: c.marginPct,
+              min: 0,
+              max: 15,
+              divisions: 30,
+              label: pct(c.marginPct),
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                state.setMargin(v);
+              },
+            ),
+          ),
+          Text(pct(c.marginPct), style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _item(OfferItem i) {
+    final color = switch (i.status) {
+      ItemStatus.fertig => Ks.lime,
+      ItemStatus.kritisch => Ks.red,
+      ItemStatus.inArbeit => Ks.blue,
+      ItemStatus.offen => Ks.muted,
+    };
+    final m = teamMember(i.owner);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            state.cycleItem(i);
+          },
+          child: GlassPanel(
+            radius: 16,
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i.status == ItemStatus.fertig ? Ks.lime : Colors.transparent,
+                  border: Border.all(color: color, width: 2),
+                ),
+                child: i.status == ItemStatus.fertig ? const Icon(Icons.check_rounded, size: 18, color: Ks.navy) : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(i.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        decoration: i.status == ItemStatus.fertig ? TextDecoration.lineThrough : null,
+                        color: i.status == ItemStatus.fertig ? Ks.muted : Colors.white,
+                      )),
+                  const SizedBox(height: 2),
+                  Text('${m.name} · bis ${i.due}${i.note.isEmpty ? '' : ' · ${i.note}'}',
+                      style: TextStyle(color: i.status == ItemStatus.kritisch ? Ks.red : Ks.muted, fontSize: 12)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(i.status.label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

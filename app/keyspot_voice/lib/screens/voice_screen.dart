@@ -1,0 +1,142 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/demo_data.dart';
+import '../logic/app_state.dart';
+import '../theme.dart';
+import '../widgets/widgets.dart';
+
+/// Stimmtest, Vorlesen und Datenschutz Schalter.
+class VoiceScreen extends StatelessWidget {
+  const VoiceScreen({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    final r = s.trainingResult;
+    final sentence = trainingSentences[s.trainingIndex];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      children: [
+        const Text('Stimme', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const Text('Wie gut versteht keyspot dich, und wie spricht es zurück?', style: mutedStyle),
+        const SizedBox(height: 12),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Text('Stimmtest mit keyspot Begriffen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Tag(s.voice.sttAvailable ? 'echt' : 'simuliert', ok: s.voice.sttAvailable),
+            ]),
+            const SizedBox(height: 6),
+            const Text(
+              'Lies den Satz vor. Grün wurde erkannt, rot nicht. Was rot ist, kommt ins eigene Wörterbuch. Das bringt mehr als Stimmtraining.',
+              style: TextStyle(color: Ks.soft, fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(12)),
+              child: r == null
+                  ? Text(sentence, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))
+                  : Wrap(spacing: 4, runSpacing: 4, children: [
+                      for (var i = 0; i < r.words.length; i++)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: (r.recognized[i] ? Ks.lime : Ks.red).withValues(alpha: r.recognized[i] ? 0.18 : 0.28),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(r.words[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                        ),
+                    ]),
+            ),
+            const SizedBox(height: 6),
+            Text('Erkannt: ${s.trainingHeard.isEmpty ? '…' : s.trainingHeard}', style: const TextStyle(color: Ks.muted, fontSize: 12)),
+            if (r != null) ...[
+              const SizedBox(height: 8),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Text('${r.percent} %', style: const TextStyle(color: Ks.lime, fontSize: 28, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    r.missed.isEmpty ? 'Alles erkannt' : 'Fürs Wörterbuch: ${r.missed.take(4).join(', ')}',
+                    style: const TextStyle(color: Ks.soft, fontSize: 13),
+                  ),
+                ),
+              ]),
+            ],
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: s.pressTraining,
+                  style: FilledButton.styleFrom(backgroundColor: Ks.lime, foregroundColor: Ks.navy),
+                  child: Text(s.listening && s.trainingMode ? 'Fertig' : 'Satz vorsprechen'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: s.nextTraining,
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Ks.line)),
+                  child: const Text('Nächster Satz'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.readAloud,
+              onChanged: s.setReadAloud,
+              activeThumbColor: Ks.navy,
+              activeTrackColor: Ks.lime,
+              title: const Text('Antworten vorlesen', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              subtitle: const Text('Jede Karte wird gesprochen, auch im Fahrmodus.', style: TextStyle(color: Ks.muted, fontSize: 12)),
+            ),
+            const Divider(color: Ks.line, height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: false,
+              onChanged: (_) => s.toast('Im Prototyp gibt es keine Audioaufnahme. Die App bekommt nur den erkannten Text, nie den Ton.'),
+              title: const Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('Aufnahmen speichern', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                Tag('nicht im Prototyp'),
+              ]),
+              subtitle: const Text('Standard aus. Gespeichert wird nur der erkannte Text, auf diesem Gerät.',
+                  style: TextStyle(color: Ks.muted, fontSize: 12)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Tempo beim Vorlesen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Slider(
+              value: s.speechRate,
+              min: 0.3,
+              max: 0.8,
+              divisions: 10,
+              activeColor: Ks.lime,
+              label: s.speechRate.toStringAsFixed(2),
+              onChanged: s.setRate,
+            ),
+            OutlinedButton(
+              onPressed: () => s.sayNow('Frist fünfzehnter Januar, noch dreiundvierzig Tage. Vertragsstrafe über eurer Grenze.'),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Ks.line)),
+              child: const Text('Probe hören'),
+            ),
+            const SizedBox(height: 6),
+            const Text('Die Stimme kommt vom Handy. Auf Android unter Einstellungen, Bedienungshilfen, Sprachausgabe.',
+                style: TextStyle(color: Ks.muted, fontSize: 12)),
+          ]),
+        ),
+      ],
+    );
+  }
+}

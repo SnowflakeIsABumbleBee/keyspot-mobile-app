@@ -1,0 +1,838 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../data/demo_data.dart';
+import '../services/recorder.dart';
+import '../services/voice_server.dart';
+import '../services/voice_service.dart';
+import 'auth.dart';
+import 'conversation.dart';
+import 'intent.dart';
+import 'offer.dart';
+
+class SentItem {
+  const SentItem(this.item, this.tender, this.time);
+  final RouteItem item;
+  final String tender;
+  final DateTime time;
+}
+
+/// Der ganze Zustand der App. Die Ansichten hören mit ListenableBuilder zu.
+class AppState extends ChangeNotifier {
+  AppState(this.voice, {this.auth = const AuthService(), VoiceServer? server, Recorder? recorder})
+      : server = server ?? VoiceServer(),
+        recorder = recorder ?? Recorder();
+
+  final VoiceService voice;
+  final AuthService auth;
+
+  /// Whisper und Gemma auf dem PC. Ohne Server nutzt die App die Android
+  /// Spracherkennung und einfache Regeln.
+  final VoiceServer server;
+  final Recorder recorder;
+
+  /// true, solange Whisper und Gemma arbeiten.
+  bool thinking = false;
+  bool _recording = false;
+
+  /// Weckwort „keyspot“: das Mikrofon lauscht dauerhaft auf kurze Sätze.
+  bool wakeWord = false;
+  bool _wakeRunning = false;
+
+  /// Das Angebot, an dem das Bid Team gerade arbeitet (erfunden).
+  final Offer offer = Offer.nordheide();
+
+  /// Gesprächsmodus: Mikrofon bleibt an, Aufträge laufen Stück für Stück.
+  bool conversation = false;
+  String _convBuffer = '';
+  Future<void> _convChain = Future.value();
+  int _convToken = 0;
+
+  /// Was gerade mit der Aufnahme passiert, sichtbar unter dem Knopf.
+  String recordStatus = '';
+  Timer? _recTimer;
+
+  /// null heißt: nicht angemeldet, die App zeigt den Login.
+  Session? session;
+  bool signingIn = false;
+  String? signInError;
+
+  int tab = 0;
+  bool driveMode = false;
+  bool readAloud = true;
+  double speechRate = 0.5;
+
+  bool listening = false;
+  bool simulated = false;
+  String heard = '';
+  double level = 0;
+
+  List<InfoCard>? cards;
+  int cardIndex = 0;
+  DistributionPlan? pending;
+
+  final Set<String> saved = {};
+  final List<SentItem> sent = [];
+  final List<String> history = [];
+
+  /// Meldungen für die SnackBar.
+  final StreamController<String> _toasts = StreamController.broadcast();
+  Stream<String> get toasts => _toasts.stream;
+
+  int _sample = 0;
+  int _speakToken = 0;
+  bool _handled = false;
+  Timer? _simTimer;
+
+  // Stimmtest
+  bool trainingMode = false;
+  int trainingIndex = 0;
+  String trainingHeard = '';
+  TrainingResult? trainingResult;
+
+  Future<void> init() async {
+    voice.onStatus = (s) {
+      if ((s == 'done' || s == 'notListening') && listening && !simulated) {
+        listening = false;
+        _finishListening();
+      }
+    };
+    voice.onError = (e) {
+      if (!listening) return;
+      listening = false;
+      notifyListeners();
+      _toasts.add(_errorText(e));
+    };
+    recorder.onLevel = (l) {
+      level = l;
+      notifyListeners();
+    };
+    recorder.onSilence = () {
+      if (_recording) _stopRecording();
+    };
+    await voice.init();
+    await server.check();
+    notifyListeners();
+  }
+
+  /// Spracherkennung echt: über den Server (Whisper) oder Android.
+  bool get micReal => server.available || voice.sttAvailable;
+
+  Future<void> _startRecording() async {
+    if (!await recorder.hasPermission()) {
+      _toasts.add('Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.');
+      return;
+    }
+    simulated = false;
+    _recording = true;
+    listening = true;
+    heard = '';
+    recordStatus = 'Mikrofon wird bereit ...';
+    notifyListeners();
+    await voice.micReady();
+    if (!_recording) return;
+    recordStatus = 'Aufnahme läuft, 0 s';
+    _recTimer?.cancel();
+    _recTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      final sec = recorder.elapsed.inSeconds;
+      recordStatus = recorder.micSilent && sec >= 2
+          ? 'Aufnahme läuft, $sec s. Vom Mikrofon kommt noch nichts an.'
+          : 'Aufnahme läuft, $sec s. Tippe auf Fertig, wenn du fertig bist.';
+      notifyListeners();
+    });
+    try {
+      await recorder.start();
+    } catch (e) {
+      _recTimer?.cancel();
+      recordStatus = '';
+      _recording = false;
+      listening = false;
+      notifyListeners();
+      _toasts.add('Aufnahme ging nicht: $e');
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    if (!_recording) return;
+    _recording = false;
+    listening = false;
+    level = 0;
+    _recTimer?.cancel();
+    final secs = recorder.elapsed.inMilliseconds / 1000;
+    final silent = recorder.micSilent;
+    final file = await recorder.stop();
+    if (file == null || silent) {
+      recordStatus = silent
+          ? 'Vom Mikrofon kam nichts an. Ist am PC das richtige Mikrofon eingestellt?'
+          : 'Nichts aufgenommen. Nochmal tippen und sprechen.';
+      notifyListeners();
+      return;
+    }
+    thinking = true;
+    recordStatus = 'Aufnahme gespeichert (${secs.toStringAsFixed(1).replaceAll('.', ',')} s). keyspot hört sie sich an ...';
+    heard = '';
+    notifyListeners();
+    try {
+      final r = await server.sendVoice(file, hasPending: pending != null, hasCards: cards != null);
+      thinking = false;
+      if (r.text.isEmpty) {
+        heard = '';
+        recordStatus = r.zeroShare > 0.5
+            ? 'Das Mikrofon des Emulators hat ausgesetzt, es kam nur Stille an. Bitte einfach nochmal tippen.'
+            : 'keyspot hat keine Worte erkannt. Bitte nochmal, etwas näher ans Mikrofon.';
+        notifyListeners();
+        return;
+      }
+      recordStatus = 'keyspot hat dich verstanden.';
+      _applyServer(r);
+    } catch (e) {
+      thinking = false;
+      heard = '';
+      recordStatus = 'Sprachserver auf dem PC nicht erreichbar.';
+      server.available = false;
+      notifyListeners();
+      _toasts.add('Sprachserver auf dem PC nicht erreichbar. Läuft er?');
+    }
+  }
+
+  void _applyServer(ServerReply r) {
+    if (_tryOffer(r.text)) return;
+    _remember(r.text);
+    final reply = fromServer(
+      intent: r.intent,
+      text: r.text,
+      industry: r.industry,
+      region: r.region,
+      answer: r.answer,
+      tenderIds: r.tenderIds,
+      hasPending: pending != null,
+      hasCards: cards != null,
+    );
+    _apply(reply);
+  }
+
+  void _remember(String text) {
+    heard = text;
+    history.insert(0, text);
+    if (history.length > 8) history.removeLast();
+  }
+
+  String _errorText(String code) {
+    if (code.contains('no_match')) return 'Nichts verstanden. Nochmal tippen und sprechen.';
+    if (code.contains('permission')) return 'Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.';
+    if (code.contains('network')) return 'Keine Verbindung zur Spracherkennung.';
+    return 'Die Spracherkennung hat gehakt. Nochmal versuchen.';
+  }
+
+  // ---------------- Anmelden und Abmelden ----------------
+
+  Future<void> signIn(String email, String password) => _signIn(() => auth.signIn(email, password));
+
+  Future<void> signInWithMicrosoft() => _signIn(auth.signInWithMicrosoft);
+
+  Future<void> _signIn(Future<Session> Function() call) async {
+    signingIn = true;
+    signInError = null;
+    notifyListeners();
+    try {
+      session = await call();
+    } on AuthError catch (e) {
+      signInError = e.message;
+    } finally {
+      signingIn = false;
+      notifyListeners();
+    }
+  }
+
+  // ---------------- Weckwort ----------------
+
+  Future<void> setWakeWord(bool on) async {
+    if (on && !server.available) await server.check();
+    if (on && !server.available) {
+      _toasts.add('Das Weckwort braucht den Sprachserver auf dem PC.');
+      return;
+    }
+    if (on && !await recorder.hasPermission()) {
+      _toasts.add('Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.');
+      return;
+    }
+    wakeWord = on;
+    recordStatus = on ? 'Weckwort an. Sag „keyspot“ und dann, was du brauchst.' : '';
+    notifyListeners();
+    if (on) {
+      _wakeLoop();
+    } else {
+      await recorder.cancelSegment();
+    }
+  }
+
+  Future<void> _wakeLoop() async {
+    if (_wakeRunning) return;
+    _wakeRunning = true;
+    try {
+      while (wakeWord && session != null) {
+        // Nicht lauschen, solange die App selbst spricht oder schon zuhört.
+        if (conversation || listening || thinking || _recording || voice.speaking) {
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        await voice.micReady();
+        if (!wakeWord || conversation || listening || thinking || _recording || voice.speaking) continue;
+        File? part;
+        final spokeBefore = voice.speakCount;
+        try {
+          part = await recorder.segment();
+        } catch (_) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        // Hat die App währenddessen selbst vorgelesen, ist das ihre eigene Stimme.
+        if (!wakeWord || part == null || voice.speakCount != spokeBefore || voice.speaking) {
+          _deleteQuietly(part);
+          continue;
+        }
+        try {
+          final r = await server.wake(part, hasPending: pending != null, hasCards: cards != null);
+          if (!r.wake) continue;
+          if (r.text.isEmpty) {
+            // Nur „keyspot“ gesagt: kurz antworten und dann richtig zuhören.
+            // Kein „Ja?“ vorlesen: direkt danach liefert das Mikrofon nur Stille.
+            HapticFeedback.mediumImpact();
+            await startConversation();
+          } else {
+            _applyServer(r);
+            // Dem Vorlesen Zeit geben anzufangen, dann geht das Gespräch weiter.
+            await Future<void>.delayed(const Duration(milliseconds: 800));
+            await startConversation();
+          }
+        } catch (_) {
+          await server.check();
+          if (!server.available) {
+            wakeWord = false;
+            recordStatus = 'Weckwort aus: Sprachserver auf dem PC nicht erreichbar.';
+            notifyListeners();
+          }
+        } finally {
+          _deleteQuietly(part);
+        }
+      }
+    } finally {
+      _wakeRunning = false;
+    }
+  }
+
+  /// Startet den Gesprächsmodus: zuhören, Stück für Stück bearbeiten,
+  /// weiter zuhören, bis „tschüss“ oder „ich bin fertig“ kommt.
+  Future<void> startConversation() async {
+    if (conversation || session == null) return;
+    if (!server.available) await server.check();
+    if (!server.available) {
+      _toasts.add('Der Gesprächsmodus braucht den Sprachserver auf dem PC.');
+      return;
+    }
+    if (recorder.inSegment) await recorder.cancelSegment();
+    if (_recording || listening) return;
+    HapticFeedback.mediumImpact();
+    conversation = true;
+    _convBuffer = '';
+    heard = '';
+    recordStatus = 'Gespräch läuft. „Danke“ schließt einen Auftrag ab, „tschüss“ beendet.';
+    notifyListeners();
+    unawaited(_conversationLoop(++_convToken));
+  }
+
+  /// Beendet das Gespräch, auf Wunsch mit Verabschiedung.
+  Future<void> endConversation({bool sayBye = false}) async {
+    if (!conversation) return;
+    conversation = false;
+    _convToken++;
+    _convBuffer = '';
+    await recorder.cancelSegment();
+    recordStatus = sayBye ? 'Gespräch beendet. Bis später!' : 'Gespräch beendet.';
+    notifyListeners();
+    if (sayBye) {
+      HapticFeedback.lightImpact();
+      await voice.speak('Gern geschehen. Bis später!');
+    }
+  }
+
+  Future<void> _conversationLoop(int token) async {
+    bool alive() => conversation && token == _convToken && session != null;
+    while (alive()) {
+      // Während keyspot selbst vorliest, hört es nicht zu: sonst hört es sich selbst.
+      if (voice.speaking || _recording || listening) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        continue;
+      }
+      await voice.micReady(gap: const Duration(milliseconds: 900));
+      if (!alive() || voice.speaking) continue;
+      final spokeBefore = voice.speakCount;
+      File? part;
+      try {
+        part = await recorder.segment();
+      } catch (_) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        continue;
+      }
+      if (!alive() || voice.speakCount != spokeBefore || voice.speaking) {
+        _deleteQuietly(part);
+        continue;
+      }
+      if (part == null) {
+        // Länger still: einen angefangenen Auftrag trotzdem bearbeiten.
+        if (_convBuffer.isNotEmpty) _convChain = _convChain.then((_) => _convFlush(token));
+        continue;
+      }
+      final file = part;
+      // Nicht warten: während dieser Abschnitt erkannt und bearbeitet wird,
+      // nimmt die Schleife schon den nächsten auf.
+      _convChain = _convChain.then((_) => _convPiece(file, token));
+    }
+  }
+
+  Future<void> _convPiece(File f, int token) async {
+    try {
+      if (token != _convToken) return;
+      recordStatus = 'Ich höre weiter zu und arbeite schon daran …';
+      notifyListeners();
+      final text = await server.transcribe(f);
+      if (token != _convToken || isNoise(text)) return;
+      _convBuffer = '$_convBuffer $text'.trim();
+      heard = _convBuffer;
+      notifyListeners();
+      final turn = readPiece(_convBuffer);
+      if (turn.goodbye) {
+        _convBuffer = '';
+        if (turn.command.isNotEmpty) await _convRun(turn.command);
+        await endConversation(sayBye: true);
+        return;
+      }
+      // Fertig ist ein Auftrag mit Schlusswort oder wenn gerade niemand spricht.
+      if (turn.complete || !recorder.heardSpeech) {
+        _convBuffer = '';
+        if (turn.command.isEmpty) {
+          recordStatus = 'Gern. Ich höre weiter zu.';
+          notifyListeners();
+          return;
+        }
+        await _convRun(turn.command);
+      }
+    } catch (_) {
+      await server.check();
+      if (!server.available) {
+        await endConversation();
+        recordStatus = 'Gespräch beendet: Sprachserver auf dem PC nicht erreichbar.';
+        notifyListeners();
+      }
+    } finally {
+      _deleteQuietly(f);
+    }
+  }
+
+  Future<void> _convFlush(int token) async {
+    if (token != _convToken || _convBuffer.isEmpty) return;
+    final turn = readPiece(_convBuffer);
+    _convBuffer = '';
+    if (turn.command.isNotEmpty) await _convRun(turn.command);
+  }
+
+  Future<void> _convRun(String command) async {
+    await handle(command);
+    if (conversation) {
+      recordStatus = 'Gespräch läuft. Sag den nächsten Auftrag oder „tschüss“.';
+      notifyListeners();
+    }
+  }
+
+  void _deleteQuietly(File? f) {
+    try {
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
+  /// Meldet ab und vergisst alles aus dieser Sitzung.
+  Future<void> signOut() async {
+    wakeWord = false;
+    conversation = false;
+    _convToken++;
+    await recorder.cancelSegment();
+    _simTimer?.cancel();
+    if (listening && !simulated) await voice.stopListening();
+    await stopSpeaking();
+    session = null;
+    signInError = null;
+    tab = 0;
+    driveMode = false;
+    listening = false;
+    heard = '';
+    cards = null;
+    pending = null;
+    saved.clear();
+    sent.clear();
+    history.clear();
+    trainingHeard = '';
+    trainingResult = null;
+    notifyListeners();
+  }
+
+  void setTab(int i) {
+    tab = i;
+    notifyListeners();
+  }
+
+  void toggleDrive() {
+    driveMode = !driveMode;
+    if (driveMode) {
+      readAloud = true;
+      tab = 0;
+      _say('Fahrmodus an. Tipp auf den großen Knopf und sag, was du brauchst.');
+    }
+    notifyListeners();
+  }
+
+  // ---------------- Sprechknopf ----------------
+
+  Future<void> pressTalk() async {
+    trainingMode = false;
+    if (conversation) {
+      await endConversation();
+      return;
+    }
+    if (thinking) return;
+    if (recorder.inSegment) await recorder.cancelSegment();
+    if (_recording) {
+      await _stopRecording();
+      return;
+    }
+    if (listening) {
+      if (simulated) {
+        _simTimer?.cancel();
+        listening = false;
+        _finishListening();
+      } else {
+        await voice.stopListening();
+      }
+      return;
+    }
+    await stopSpeaking();
+    heard = '';
+    _handled = false;
+    if (!server.available) await server.check();
+    if (server.available) {
+      await _startRecording();
+      return;
+    }
+    if (voice.sttAvailable) {
+      simulated = false;
+      listening = true;
+      notifyListeners();
+      try {
+        await voice.listen(
+          onResult: (words, isFinal) {
+            heard = words;
+            notifyListeners();
+            if (isFinal) {
+              listening = false;
+              _finishListening();
+            }
+          },
+          onLevel: (l) {
+            level = l;
+            notifyListeners();
+          },
+        );
+      } catch (_) {
+        // Mikrofon nicht nutzbar: Beispielsatz statt Hängenbleiben.
+        _toasts.add('Mikrofon nicht nutzbar. Ich spiele einen Beispielsatz ab.');
+        _simulate();
+      }
+    } else {
+      _simulate();
+    }
+  }
+
+  void _simulate() {
+    simulated = true;
+    listening = true;
+    final words = sampleCommands[_sample++ % sampleCommands.length].split(' ');
+    var i = 0;
+    _simTimer?.cancel();
+    _simTimer = Timer.periodic(const Duration(milliseconds: 230), (t) {
+      i++;
+      heard = words.take(i).join(' ');
+      level = (i % 3) * 3.0 + 2;
+      notifyListeners();
+      if (i >= words.length) {
+        t.cancel();
+        Timer(const Duration(milliseconds: 400), () {
+          listening = false;
+          _finishListening();
+        });
+      }
+    });
+    notifyListeners();
+  }
+
+  void _finishListening() {
+    level = 0;
+    if (trainingMode) {
+      _finishTraining();
+      return;
+    }
+    if (_handled) {
+      notifyListeners();
+      return;
+    }
+    _handled = true;
+    if (heard.trim().isEmpty) {
+      notifyListeners();
+      return;
+    }
+    handle(heard.trim());
+  }
+
+  // ---------------- Verstehen und antworten ----------------
+
+  /// Versteht einen Satz: mit Gemma, wenn der Server läuft, sonst mit Regeln.
+  /// Angebotsthemen versteht die App selbst, schnell und ohne Server.
+  bool _tryOffer(String text) {
+    final r = offerCommand(text, offer);
+    if (r == null) return false;
+    _remember(text);
+    pending = null;
+    _showCards(r.cards);
+    return true;
+  }
+
+  /// Posten im Angebot per Tipp weiterschalten: offen, in Arbeit, fertig.
+  void cycleItem(OfferItem item) {
+    item.status = switch (item.status) {
+      ItemStatus.offen => ItemStatus.inArbeit,
+      ItemStatus.inArbeit || ItemStatus.kritisch => ItemStatus.fertig,
+      ItemStatus.fertig => ItemStatus.offen,
+    };
+    notifyListeners();
+  }
+
+  void setMargin(double v) {
+    offer.calc.marginPct = v;
+    notifyListeners();
+  }
+
+  Future<void> handle(String text) async {
+    if (_tryOffer(text)) return;
+    if (server.available) {
+      thinking = true;
+      heard = text;
+      notifyListeners();
+      try {
+        final r = await server.understand(text, hasPending: pending != null, hasCards: cards != null);
+        thinking = false;
+        _applyServer(r);
+        return;
+      } catch (_) {
+        thinking = false;
+        server.available = false;
+      }
+    }
+    _remember(text);
+    _apply(understand(text, hasPending: pending != null, hasCards: cards != null));
+  }
+
+  void _apply(Reply reply) {
+    switch (reply) {
+      case ConfirmReply():
+        confirmSend();
+      case CancelReply():
+        pending = null;
+        _showCards(const [InfoCard(kicker: 'Abgebrochen', big: 'Nichts verschickt', small: 'Der Verteilplan ist verworfen.')]);
+      case StepReply(:final delta):
+        step(delta);
+      case PlanReply(:final plan):
+        pending = plan;
+        cards = null;
+        tab = 0;
+        notifyListeners();
+        _say(plan.spoken);
+      case SaveReply(:final tenderId):
+        saved.add(tenderId);
+        _showCards(const [InfoCard(kicker: 'Gemerkt', big: 'Nordheide ist gemerkt', small: 'Liegt morgen früh oben in deiner Liste am Rechner.')]);
+      case CardsReply(:final cards):
+        pending = null;
+        _showCards(cards);
+    }
+  }
+
+  void _showCards(List<InfoCard> list) {
+    cards = list;
+    cardIndex = 0;
+    tab = 0;
+    notifyListeners();
+    readFrom(0);
+  }
+
+  void step(int delta) {
+    final c = cards;
+    if (c == null) return;
+    cardIndex = (cardIndex + delta).clamp(0, c.length - 1);
+    notifyListeners();
+    readFrom(cardIndex);
+  }
+
+  void confirmSend() {
+    final p = pending;
+    if (p == null) return;
+    final now = DateTime.now();
+    for (final i in p.items) {
+      sent.insert(0, SentItem(i, p.tender, now));
+    }
+    pending = null;
+    _showCards([
+      InfoCard(
+        kicker: 'Verteilt, simuliert',
+        big: '${p.items.length} Aufgaben in keyspot angelegt',
+        small: 'Jede Person bekommt eine Push Nachricht mit Link auf die Seiten. Es ging keine Mail raus.',
+        source: 'Verteilt',
+      ),
+    ]);
+  }
+
+  void cancelPlan() {
+    pending = null;
+    notifyListeners();
+  }
+
+  void distributeTender(String id) {
+    handle('Verteile die Ausschreibung');
+  }
+
+  void toggleSaved(String id) {
+    saved.contains(id) ? saved.remove(id) : saved.add(id);
+    notifyListeners();
+  }
+
+  void clearSent() {
+    sent.clear();
+    notifyListeners();
+  }
+
+  /// Rückgängig nach „Liste leeren“.
+  void restoreSent(List<SentItem> items) {
+    sent
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
+  // ---------------- Vorlesen ----------------
+
+  /// Liest Karten ab [from] nacheinander vor und blättert dabei mit.
+  Future<void> readFrom(int from, {bool force = false}) async {
+    if (!readAloud && !force) return;
+    final list = cards;
+    if (list == null) return;
+    final token = ++_speakToken;
+    await voice.stopSpeaking();
+    for (var i = from; i < list.length; i++) {
+      if (token != _speakToken || cards != list) return;
+      if (cardIndex != i) {
+        cardIndex = i;
+        notifyListeners();
+      }
+      final spoken = await voice.speak(list[i].spoken);
+      // Ohne Vorlesen nicht selbst weiterblättern, sonst landet man auf der letzten Karte.
+      if (!spoken) return;
+    }
+  }
+
+  Future<void> _say(String text) async {
+    if (!readAloud) return;
+    ++_speakToken;
+    await voice.stopSpeaking();
+    await voice.speak(text);
+  }
+
+  Future<void> sayNow(String text) async {
+    ++_speakToken;
+    await voice.stopSpeaking();
+    await voice.speak(text);
+  }
+
+  Future<void> stopSpeaking() async {
+    ++_speakToken;
+    await voice.stopSpeaking();
+  }
+
+  void setReadAloud(bool v) {
+    readAloud = v;
+    if (!v) stopSpeaking();
+    notifyListeners();
+  }
+
+  void setRate(double r) {
+    speechRate = r;
+    voice.setRate(r);
+    notifyListeners();
+  }
+
+  // ---------------- Stimmtest ----------------
+
+  Future<void> pressTraining() async {
+    if (!voice.sttAvailable) {
+      // Typische Fehler einer allgemeinen Erkennung, damit man das Prinzip sieht.
+      const fake = [
+        'Bitte verteile Los 2 der Ausschreibung Nord Heide an Jonas Brand.',
+        'Wie hoch ist die Vertrags Strafe im Nachtrag 2?',
+        'Zeig mir alle Ausschluss Gründe und die Vergabe Nummer.',
+      ];
+      trainingHeard = fake[trainingIndex];
+      _finishTraining();
+      return;
+    }
+    if (listening) {
+      await voice.stopListening();
+      return;
+    }
+    trainingMode = true;
+    trainingHeard = '';
+    trainingResult = null;
+    simulated = false;
+    listening = true;
+    notifyListeners();
+    await voice.listen(onResult: (words, isFinal) {
+      trainingHeard = words;
+      notifyListeners();
+      if (isFinal) {
+        listening = false;
+        _finishTraining();
+      }
+    });
+  }
+
+  void _finishTraining() {
+    trainingMode = false;
+    trainingResult = compareTraining(trainingSentences[trainingIndex], trainingHeard);
+    notifyListeners();
+  }
+
+  void nextTraining() {
+    trainingIndex = (trainingIndex + 1) % trainingSentences.length;
+    trainingHeard = '';
+    trainingResult = null;
+    notifyListeners();
+  }
+
+  void toast(String msg) => _toasts.add(msg);
+
+  @override
+  void dispose() {
+    _simTimer?.cancel();
+    _recTimer?.cancel();
+    recorder.dispose();
+    _toasts.close();
+    super.dispose();
+  }
+}
