@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import 'fx.dart';
 
 /// Der große Sprechknopf. Pulsiert, solange zugehört wird.
 class TalkButton extends StatefulWidget {
@@ -175,7 +176,7 @@ class AnswerCard extends StatelessWidget {
                 Text(card.kicker.toUpperCase(),
                     style: const TextStyle(color: Ks.soft, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
                 const SizedBox(height: 8),
-                Text(card.big,
+                StreamText(card.big,
                     style: TextStyle(
                         fontSize: card.big.length > 70 ? (large ? 24 : 19) : (large ? 32 : 26),
                         fontWeight: card.big.length > 70 ? FontWeight.w600 : FontWeight.w700,
@@ -242,9 +243,15 @@ class ScoreRing extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _RingPainter(score / 100, color),
-        child: Center(child: Text('$score', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      // Füllt sich beim Erscheinen einmal auf.
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: score / 100),
+        duration: const Duration(milliseconds: 1100),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => CustomPaint(
+          painter: _RingPainter(v, color),
+          child: Center(child: Text('${(v * 100).round()}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+        ),
       ),
     );
   }

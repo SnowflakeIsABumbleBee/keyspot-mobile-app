@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'data/demo_data.dart';
 import 'logic/app_state.dart';
 import 'screens/login_screen.dart';
 import 'screens/profile_screen.dart';
@@ -132,11 +133,29 @@ class _HomeShellState extends State<HomeShell> {
               : NavigationBar(
                   selectedIndex: s.tab,
                   onDestinationSelected: s.setTab,
-                  destinations: const [
-                    NavigationDestination(icon: Icon(Icons.mic_none_rounded), selectedIcon: Icon(Icons.mic_rounded), label: 'Sprechen'),
-                    NavigationDestination(icon: Icon(Icons.description_outlined), selectedIcon: Icon(Icons.description), label: 'Ausschreibungen'),
-                    NavigationDestination(icon: Icon(Icons.share_outlined), selectedIcon: Icon(Icons.share), label: 'Verteilt'),
-                    NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Stimme'),
+                  destinations: [
+                    const NavigationDestination(icon: Icon(Icons.mic_none_rounded), selectedIcon: Icon(Icons.mic_rounded), label: 'Sprechen'),
+                    NavigationDestination(
+                      icon: Badge(
+                        label: Text('${allTenders.length}'),
+                        backgroundColor: Ks.blue,
+                        child: const Icon(Icons.description_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.description),
+                      label: 'Ausschreibungen',
+                    ),
+                    NavigationDestination(
+                      icon: Badge(
+                        isLabelVisible: s.sent.isNotEmpty,
+                        label: Text('${s.sent.length}'),
+                        backgroundColor: Ks.lime,
+                        textColor: Ks.navy,
+                        child: const Icon(Icons.share_outlined),
+                      ),
+                      selectedIcon: const Icon(Icons.share),
+                      label: 'Verteilt',
+                    ),
+                    const NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Stimme'),
                   ],
                 ),
         );

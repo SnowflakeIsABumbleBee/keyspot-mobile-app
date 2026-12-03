@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/fx.dart';
 import '../widgets/widgets.dart';
 
 class SentScreen extends StatelessWidget {
@@ -10,56 +11,102 @@ class SentScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final people = {for (final e in state.sent) e.item.person.initials}.toList();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        const Text('Verteilt', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        Row(children: [
+          const Expanded(
+            child: Text('Verteilt', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+          ),
+          if (people.isNotEmpty) AvatarStack(people),
+        ]),
         const Text('Was du per Sprache verteilt hast. Im Prototyp geht nichts raus.', style: mutedStyle),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         if (state.sent.isEmpty)
-          Panel(
+          GlassPanel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Noch nichts verteilt', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const Icon(Icons.forward_to_inbox_rounded, color: Ks.lime, size: 32),
+              const SizedBox(height: 8),
+              const Text('Noch nichts verteilt', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 4),
-              const Text('Drück den großen Knopf und sag zum Beispiel „Schick die Haftung an Recht und Los 2 an Jonas“.',
+              const Text('Sag zum Beispiel „Schick die Haftung an Recht und Los 2 an Jonas“.',
                   style: TextStyle(color: Ks.soft, fontSize: 13)),
-              const SizedBox(height: 10),
-              OutlinedButton(
+              const SizedBox(height: 12),
+              FilledButton.tonal(
                 onPressed: () => state.handle('Schick die Haftung an Recht und Los 2 an Jonas'),
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Ks.line)),
                 child: const Text('Beispiel ausprobieren'),
               ),
             ]),
           )
         else ...[
+          // Zeitleiste: jede Aufgabe ein Punkt, verbunden durch eine Linie.
           for (final (i, e) in state.sent.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Panel(
-                padding: const EdgeInsets.all(12),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(e.item.part.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      const SizedBox(height: 2),
-                      Text('${e.tender}, ${_hhmm(e.time)} Uhr', style: const TextStyle(color: Ks.muted, fontSize: 12)),
-                      const SizedBox(height: 6),
-                      Tag(i % 3 == 2 ? 'gelesen' : 'zugestellt', ok: true),
+            Stagger(
+              index: i,
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  SizedBox(
+                    width: 28,
+                    child: Column(children: [
+                      Container(
+                        width: 14,
+                        height: 14,
+                        margin: const EdgeInsets.only(top: 18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i % 3 == 2 ? Ks.lime : Ks.blue,
+                          boxShadow: [BoxShadow(color: (i % 3 == 2 ? Ks.lime : Ks.blue).withValues(alpha: 0.5), blurRadius: 8)],
+                        ),
+                      ),
+                      if (i < state.sent.length - 1) Expanded(child: Container(width: 2, color: Ks.line)),
                     ]),
                   ),
-                  Avatar(e.item.person.initials),
-                  const SizedBox(width: 8),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.item.person.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    Text(e.item.person.team, style: mutedStyle),
-                  ]),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GlassPanel(
+                        radius: 16,
+                        padding: const EdgeInsets.all(12),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(e.item.part.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                              const SizedBox(height: 2),
+                              Text('${e.tender}, ${_hhmm(e.time)} Uhr', style: const TextStyle(color: Ks.muted, fontSize: 12)),
+                              const SizedBox(height: 6),
+                              Tag(i % 3 == 2 ? 'gelesen' : 'zugestellt', ok: true),
+                            ]),
+                          ),
+                          Avatar(e.item.person.initials),
+                          const SizedBox(width: 8),
+                          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(e.item.person.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            Text(e.item.person.team, style: mutedStyle),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  ),
                 ]),
               ),
             ),
-          OutlinedButton(
-            onPressed: state.clearSent,
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: () {
+              final backup = [...state.sent];
+              state.clearSent();
+              // Rückgängig in der Meldung statt Sicherheitsabfrage.
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                  content: const Text('Liste geleert'),
+                  action: SnackBarAction(label: 'Rückgängig', textColor: Ks.navy, onPressed: () => state.restoreSent(backup)),
+                ));
+            },
+            icon: const Icon(Icons.delete_sweep_outlined),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Ks.line)),
-            child: const Text('Liste leeren'),
+            label: const Text('Liste leeren'),
           ),
         ],
       ],

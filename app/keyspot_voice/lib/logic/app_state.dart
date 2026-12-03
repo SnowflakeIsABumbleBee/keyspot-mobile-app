@@ -688,6 +688,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rückgängig nach „Liste leeren“.
+  void restoreSent(List<SentItem> items) {
+    sent
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
   // ---------------- Vorlesen ----------------
 
   /// Liest Karten ab [from] nacheinander vor und blättert dabei mit.
