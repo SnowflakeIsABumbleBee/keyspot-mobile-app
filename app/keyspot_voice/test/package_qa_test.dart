@@ -58,6 +58,24 @@ void main() {
     }
   });
 
+  test('Paket vom PC wird zu Rahmendaten mit Grenzen', () {
+    final pc = PcPackage.fromPc({
+      'titel': 'Stadtwerke Elbtal',
+      'dokumente': 1,
+      'felder': [
+        {'id': 'abgabe', 'bereich': 'Termine', 'name': 'Abgabefrist', 'wert': '2027-01-29 10:00', 'quelle': 'D1 S. 1', 'datum': '2027-01-29'},
+        {'id': 'ld_deckel', 'bereich': 'Vertrag', 'name': 'Obergrenze Vertragsstrafe', 'wert': 'höchstens 5 % der Auftragssumme', 'quelle': 'D1 S. 2'},
+        {'id': 'zahlungsziel', 'bereich': 'Vertrag', 'name': 'Zahlungsziel', 'wert': '45 Tage', 'quelle': 'D1 S. 2'},
+      ],
+    })!;
+    expect(pc.fromPc, isTrue);
+    final r = packageQuestion('Wann ist die Angebotsfrist?', pc, QaMemory())!;
+    expect(r.cards.single.big, '29.01.2027, 10:00 Uhr');
+    expect(pc.fact('strafe_deckel')!.ampel, Ampel.ok);
+    expect(pc.fact('zahlungsziel')!.ampel, Ampel.ueber);
+    expect(packageQuestion('Fehlt etwas im Paket?', pc, QaMemory())!.cards.single.big, 'Es fehlt nichts');
+  });
+
   test('Termine stehen in der richtigen Reihenfolge', () {
     expect(p.zeitfolge(), isEmpty);
   });

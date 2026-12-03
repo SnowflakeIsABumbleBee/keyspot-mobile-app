@@ -132,6 +132,8 @@ class OfferScreen extends StatelessWidget {
     final list = p.termine.toList()..sort((a, b) => a.date!.compareTo(b.date!));
     return GlassPanel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(p.fromPc ? 'Vom PC: ${p.name}' : p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        const SizedBox(height: 8),
         Row(children: [
           const Expanded(child: Text('TERMINE AUS DEM PAKET', style: kicker)),
           Tag(warn.isEmpty ? 'Reihenfolge stimmt' : '${warn.length} prüfen', ok: warn.isEmpty),

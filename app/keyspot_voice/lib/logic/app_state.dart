@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -62,7 +63,13 @@ class AppState extends ChangeNotifier {
   final Offer offer = Offer.nordheide();
 
   /// Rahmendaten der Ausschreibung Nordheide für Fragen zum Paket.
-  final Package package = Package.nordheide();
+  Package package = Package.nordheide();
+
+  /// Was die keyspot Software auf dem PC zuletzt geschickt hat.
+  Map<String, dynamic>? _pcPaket;
+  bool pcSoftwareActive = false;
+  String pcScreening = '';
+  List<Map<String, dynamic>> pcChecked = const [];
   final QaMemory qaMemory = QaMemory();
 
   /// Vorgeschlagene Folgefragen unter der letzten Antwort.
@@ -178,6 +185,8 @@ class AppState extends ChangeNotifier {
           'marge': offer.calc.marginPct,
         },
         'zuletzt_synchronisiert': sync.lastSync?.toIso8601String(),
+        'pc_paket': _pcPaket,
+        'pc_geprueft': pcChecked,
       };
 
   static const _allParts = [Parts.liability, Parts.lot2, Parts.lot1, Parts.prices, Parts.safety, Parts.schedule];
@@ -199,6 +208,8 @@ class AppState extends ChangeNotifier {
         ..clear()
         ..addAll([for (final x in (d['verlauf'] as List? ?? const [])) '$x']);
       log.load(d['fragen']);
+      pcChecked = [for (final x in (d['pc_geprueft'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+      _usePcPaket(d['pc_paket'] as Map<String, dynamic>?, announce: false);
       _applyOffer(d['angebot'] as Map<String, dynamic>?);
       sync.lastSync = DateTime.tryParse('${d['zuletzt_synchronisiert']}');
     } catch (_) {}
@@ -247,6 +258,7 @@ class AppState extends ChangeNotifier {
       final r = await sync.exchange({...snapshot(), 'geraet': 'Handy von ${session!.name}'});
       // Was am PC geändert wurde (zum Beispiel Status im Büro), kommt aufs Handy.
       _applyOffer(r['angebot'] as Map<String, dynamic>?);
+      _applyPrototyp(r['prototyp'] as Map<String, dynamic>?);
       sync.lastSync = DateTime.now();
       if (!quiet) _toasts.add('Per USB mit ${sync.pcName} synchronisiert.');
     } catch (_) {
@@ -255,6 +267,26 @@ class AppState extends ChangeNotifier {
       sync.syncing = false;
       notifyListeners();
     }
+  }
+
+  /// Gescreente Ausschreibungen aus der keyspot Software auf dem PC.
+  void _applyPrototyp(Map<String, dynamic>? p) {
+    if (p == null) return;
+    pcSoftwareActive = p['aktiv'] == true;
+    pcScreening = '${p['screening'] ?? ''}';
+    pcChecked = [for (final x in (p['gepruefte_pakete'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
+    _usePcPaket(p['paket'] as Map<String, dynamic>?);
+  }
+
+  void _usePcPaket(Map<String, dynamic>? raw, {bool announce = true}) {
+    if (raw == null) return;
+    final pkg = PcPackage.fromPc(raw);
+    if (pkg == null) return;
+    final isNew = jsonEncodeSafe(raw) != jsonEncodeSafe(_pcPaket);
+    _pcPaket = raw;
+    package = pkg;
+    qaMemory.clear();
+    if (announce && isNew) _toasts.add('Vom PC geholt: ${pkg.name}. Frag mich einfach dazu.');
   }
 
   /// Spracherkennung echt: über den Server (Whisper) oder Android.
@@ -616,6 +648,9 @@ class AppState extends ChangeNotifier {
     sent.clear();
     history.clear();
     log.entries.clear();
+    _pcPaket = null;
+    package = Package.nordheide();
+    pcChecked = const [];
     trainingHeard = '';
     trainingResult = null;
     notifyListeners();
@@ -836,6 +871,14 @@ class AppState extends ChangeNotifier {
     tab = 0;
     notifyListeners();
     readFrom(0);
+  }
+
+  static String jsonEncodeSafe(Object? o) {
+    try {
+      return jsonEncode(o);
+    } catch (_) {
+      return '';
+    }
   }
 
   void _logAnswer(String answer, String source) {

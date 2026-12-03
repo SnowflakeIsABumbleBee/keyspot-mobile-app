@@ -60,7 +60,18 @@ class Fact {
 
 /// Erfundene Rahmendaten zur Ausschreibung Nordheide.
 class Package {
-  const Package({required this.tenderId, required this.name, required this.facts, required this.missing, required this.notInPackage, required this.documents});
+  const Package({
+    required this.tenderId,
+    required this.name,
+    required this.facts,
+    required this.missing,
+    required this.notInPackage,
+    required this.documents,
+    this.fromPc = false,
+  });
+
+  /// true, wenn das Paket aus der keyspot Software auf dem PC kommt.
+  final bool fromPc;
 
   final String tenderId;
   final String name;
@@ -339,12 +350,17 @@ QaReply? packageQuestion(String text, Package p, QaMemory memory) {
 
   // „Fehlt etwas?“, „Sind alle Unterlagen dabei?“
   if (RegExp(r'\b(fehl\w*|nicht hochgeladen|alle (unterlagen|dokumente|zeichnungen)|vollständig|missing)\b').hasMatch(t)) {
+    if (p.missing.isEmpty) {
+      return QaReply([
+        InfoCard(kicker: 'Paketprüfung', big: 'Es fehlt nichts', small: 'Alle erwähnten Unterlagen sind im Paket ${p.name}.', source: '${p.documents} Dokumente geprüft'),
+      ]);
+    }
     return QaReply([
       InfoCard(
         kicker: 'Im Paket erwähnt, aber nicht hochgeladen',
         big: '${p.missing.length} Unterlagen fehlen',
         small: p.missing.map((m) => '${m.$1}, ${m.$2}').join('. '),
-        source: p.missing.first.$2.replaceFirst('erwähnt in ', ''),
+        source: p.missing.isEmpty ? 'Paketprüfung' : p.missing.first.$2.replaceFirst('erwähnt in ', ''),
         tone: Tone.warn,
       ),
     ], followUps: const ['Bis wann gehen Bieterfragen?']);
@@ -436,3 +452,111 @@ List<String> rahmendatenSaetze(Package p) => [
         '${f.label}: ${f.value} (${f.source})${f.bisher != null ? ', bisher ${f.bisher} (${f.bisherSource})' : ''}',
       'Nicht hochgeladen: ${p.missing.map((m) => '${m.$1}, ${m.$2}').join('; ')}',
     ];
+
+// ---------------------------------------------------------------------------
+// Pakete aus der keyspot Software auf dem PC (Prototyp v6.5), per USB geholt.
+
+/// Feld IDs des Prototyps auf die Themen dieser App.
+const _pcKey = {
+  'abgabe': 'angebotsfrist',
+  'fragen': 'bieterfragen',
+  'ortstermin': 'ortstermin',
+  'bindefrist': 'bindefrist',
+  'auftraggeber': 'auftraggeber',
+  'referenz': 'vergabenummer',
+  'zuschlagskriterien': 'zuschlag',
+  'ld_satz': 'strafe_satz',
+  'ld_deckel': 'strafe_deckel',
+  'haftung': 'haftung',
+  'gewaehrleistung': 'gewaehrleistung',
+  'zahlungsziel': 'zahlungsziel',
+  'sicherheiten': 'buergschaft',
+  'recht': 'recht',
+  'auftragswert': 'wert',
+  'lose': 'lose',
+  'ausschluss': 'ausschluss',
+};
+
+final Map<String, Fact> _demoFacts = {for (final f in Package.nordheide().facts) f.key: f};
+
+double? _number(String s) {
+  final m = RegExp(r'(\d+(?:[.,]\d+)?)').firstMatch(s);
+  return m == null ? null : double.tryParse(m.group(1)!.replaceAll(',', '.'));
+}
+
+/// Vergleich mit euren Grenzen, wie im Prototyp „Vertrag auf einen Blick“.
+(Ampel?, String?) _limits(String key, String value) {
+  final v = value.toLowerCase();
+  final n = _number(v);
+  switch (key) {
+    case 'strafe_deckel':
+      if (n == null) return (Ampel.klaeren, null);
+      return n > 5 ? (Ampel.ueber, 'Eure Grenze ist 5 %.') : (Ampel.ok, null);
+    case 'haftung':
+      return v.contains('unbegrenzt') || v.contains('unlimited') ? (Ampel.ueber, 'Unbegrenzte Haftung muss Recht prüfen.') : (Ampel.ok, null);
+    case 'zahlungsziel':
+      if (n == null) return (Ampel.klaeren, null);
+      return n > 30 ? (Ampel.ueber, 'Eure Grenze sind 30 Tage.') : (Ampel.ok, null);
+    case 'gewaehrleistung':
+      if (n == null || !v.contains('jahr')) return (Ampel.klaeren, null);
+      return n > 5 ? (Ampel.ueber, 'Länger als eure 5 Jahre.') : (Ampel.ok, null);
+    case 'buergschaft':
+      if (n == null) return (Ampel.klaeren, null);
+      return n > 5 ? (Ampel.ueber, 'Eure Grenze ist 5 %.') : (Ampel.ok, null);
+    case 'strafe_satz':
+      return (Ampel.klaeren, 'Entscheidend ist der Deckel.');
+  }
+  return (null, null);
+}
+
+/// „2027-01-29 10:00“ wird „29.01.2027, 10:00 Uhr“.
+String _germanDate(String s) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}:\d{2}))?').firstMatch(s.trim());
+  if (m == null) return s;
+  final rest = s.trim().substring(m.end).trim();
+  return '${m.group(3)}.${m.group(2)}.${m.group(1)}${m.group(4) != null ? ', ${m.group(4)} Uhr' : ''}${rest.isEmpty ? '' : ' $rest'}';
+}
+
+extension PcPackage on Package {
+  /// Baut ein Paket aus dem, was der PC beim Abgleich schickt.
+  static Package? fromPc(Map<String, dynamic>? paket) {
+    if (paket == null) return null;
+    final felder = (paket['felder'] as List?) ?? const [];
+    final facts = <Fact>[];
+    for (final raw in felder) {
+      if (raw is! Map) continue;
+      final id = '${raw['id']}';
+      final key = _pcKey[id] ?? 'pc_$id';
+      if (facts.any((f) => f.key == key)) continue;
+      final demo = _demoFacts[key];
+      final name = '${raw['name'] ?? id}'.replaceAll(' / ', ' oder ');
+      final value = _germanDate('${raw['wert'] ?? ''}');
+      final bisher = '${raw['bisher'] ?? ''}';
+      final (ampel, note) = _limits(key, value);
+      facts.add(Fact(
+        key: key,
+        label: demo?.label ?? name,
+        value: value,
+        source: '${raw['quelle'] ?? ''}',
+        group: '${raw['bereich'] ?? 'Vergabe'}',
+        words: demo?.words ?? [for (final w in name.toLowerCase().split(RegExp(r'[^a-zäöüß]+'))) if (w.length > 3) w],
+        bisher: bisher.isEmpty ? null : _germanDate(bisher),
+        bisherSource: bisher.isEmpty ? null : '${raw['bisher_quelle'] ?? ''}',
+        ampel: ampel,
+        note: note,
+        date: DateTime.tryParse('${raw['datum'] ?? ''}'),
+        follow: demo?.follow ?? const [],
+      ));
+    }
+    if (facts.isEmpty) return null;
+    return Package(
+      tenderId: 'pc',
+      name: '${paket['titel'] ?? 'Paket vom PC'}',
+      facts: facts,
+      missing: const [],
+      notInPackage: Package.nordheide().notInPackage,
+      documents: (paket['dokumente'] as num?)?.toInt() ?? 1,
+      fromPc: true,
+    );
+  }
+}

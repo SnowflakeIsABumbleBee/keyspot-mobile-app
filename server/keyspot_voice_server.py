@@ -27,6 +27,8 @@ if (_Path.home() / ".cache" / "huggingface" / "hub").exists():
 
 import argparse
 import subprocess
+
+import prototyp_bruecke
 import datetime as dt
 import json
 import logging
@@ -503,7 +505,15 @@ def usb_watch():
 
 @app.get("/sync/hello")
 def sync_hello():
-    return {"ok": True, "pc": "keyspot PC", "zeit": dt.datetime.now().isoformat(timespec="seconds")}
+    proto = prototyp_bruecke.stand(timeout=1.0)
+    return {"ok": True, "pc": "keyspot PC", "zeit": dt.datetime.now().isoformat(timespec="seconds"),
+            "software": proto.get("software") if proto.get("aktiv") else ""}
+
+
+@app.get("/prototyp")
+def prototyp():
+    """Gescreente Ausschreibungen aus der keyspot Software auf diesem PC."""
+    return prototyp_bruecke.stand()
 
 
 @app.post("/sync")
@@ -525,8 +535,10 @@ def sync(payload: dict):
         # Beim ersten Mal uebernimmt der PC den Stand des Handys als Vorlage.
         pc = {"angebot": payload.get("angebot", {})}
         pc_file.write_text(json.dumps(pc, ensure_ascii=False, indent=2), encoding="utf-8")
-    log.info("Abgleich mit %s", payload.get("geraet", "Handy"))
-    return {"ok": True, "zeit": stamp, **pc}
+    proto = prototyp_bruecke.stand()
+    prototyp_bruecke.speichern(SYNC_DIR, proto)
+    log.info("Abgleich mit %s, keyspot Software %s", payload.get("geraet", "Handy"), "aktiv" if proto.get("aktiv") else "aus")
+    return {"ok": True, "zeit": stamp, **pc, "prototyp": proto}
 
 
 @app.post("/transcribe")

@@ -34,6 +34,7 @@ Für ein echtes Handy im WLAN müsste der Server auf `0.0.0.0` hören und die Ap
 * `POST /voice` Formular mit `audio` (WAV, 16 bit), optional `hasPending`, `hasCards`
 * `POST /wake` kurzer Abschnitt (WAV) für das Weckwort „keyspot“. Ohne Weckwort: `{"wake": false}`, nichts wird gespeichert. Mit Weckwort und Befehl kommt die volle Antwort, nur „keyspot“ allein liefert `text` leer.
 * `GET /sync/hello` und `POST /sync` Abgleich mit dem Handy, nur über das USB Kabel (siehe `SICHERHEIT.md`)
+* `GET /prototyp` gescreente Ausschreibungen aus der keyspot Software auf diesem PC (vorerst Prototyp v6.5 auf `http://127.0.0.1:8786`, änderbar mit `KEYSPOT_PROTOTYP`). Kommt beim Abgleich per USB automatisch mit aufs Handy.
 * `POST /transcribe` nur Spracherkennung für den Gesprächsmodus
 * `POST /intent` JSON `{"text": "...", "hasPending": false, "hasCards": false}`
 

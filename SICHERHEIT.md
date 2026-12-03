@@ -35,6 +35,10 @@ Handy (keyspot Voice)  ──USB Kabel──  PC mit keyspot Dienst (server/)
 Voraussetzung am echten Handy: USB Debugging ist eingeschaltet und der PC wurde einmal am Handy
 bestätigt. Das bindet das Handy an genau diesen PC.
 
+## keyspot Software auf dem PC
+
+Vorerst vertritt der Prototyp v6.5 die keyspot Software. Er läuft auf demselben PC unter `127.0.0.1:8786` und rechnet mit Gemma über Ollama, also ohne Cloud. Der keyspot Dienst fragt ihn beim Abgleich nur lesend ab (Rahmendaten des offenen Pakets, Liste der geprüften Pakete) und gibt das über das Kabel an die App. Die Dateien des Prototyps liegen nicht in diesem Repository.
+
 ## Auf dem Handy
 
 * **Verschlüsselt gespeichert:** eine Datei im privaten App Ordner, AES 256 GCM. Der Schlüssel liegt im

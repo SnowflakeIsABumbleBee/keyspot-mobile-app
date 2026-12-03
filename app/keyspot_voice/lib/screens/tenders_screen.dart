@@ -72,6 +72,43 @@ class _TendersScreenState extends State<TendersScreen> {
               hintStyle: const WidgetStatePropertyAll(TextStyle(color: Ks.muted, fontSize: 14)),
               onChanged: (v) => setState(() => _query = v),
             ),
+            if (_query.isEmpty && s.pcChecked.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Row(children: [
+                const Expanded(child: Text('VOM PC GESCREENT', style: kicker)),
+                Tag(s.pcSoftwareActive ? 'Software aktiv' : 'zuletzt geholt', ok: s.pcSoftwareActive),
+              ]),
+              const SizedBox(height: 8),
+              for (final p in s.pcChecked.take(5))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        s.setTab(2);
+                      },
+                      child: GlassPanel(
+                        radius: 16,
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          const Icon(Icons.fact_check_rounded, color: Ks.lime),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${p['titel']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text('${p['dokumente']} Dokumente, ${p['seiten']} Seiten · geprüft ${p['zeit']}',
+                                  style: const TextStyle(color: Ks.muted, fontSize: 12)),
+                            ]),
+                          ),
+                          if (p['aktiv'] == true) const Tag('offen', ok: true),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
             if (_query.isEmpty) ...[
               const SizedBox(height: 18),
               const Text('TOP PASSUNG', style: kicker),

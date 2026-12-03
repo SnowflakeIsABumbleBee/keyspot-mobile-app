@@ -250,6 +250,22 @@ class _TalkScreenState extends State<TalkScreen> {
             const SizedBox(height: 8),
             Text('Zuletzt synchronisiert: ${_syncLabel(s.sync.lastSync).replaceFirst('abgeglichen ', '')}',
                 style: const TextStyle(color: Ks.soft, fontSize: 15)),
+            const SizedBox(height: 10),
+            Row(children: [
+              Icon(s.pcSoftwareActive ? Icons.desktop_windows_rounded : Icons.desktop_access_disabled_rounded,
+                  size: 18, color: s.pcSoftwareActive ? Ks.lime : Ks.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.pcSoftwareActive
+                      ? 'keyspot Software auf dem PC ist aktiv. ${s.package.fromPc ? 'Geholt: ${s.package.name}' : 'Noch kein gescreentes Paket.'}'
+                      : s.package.fromPc
+                          ? 'keyspot Software gerade aus. Letztes Paket vom PC: ${s.package.name}'
+                          : 'keyspot Software auf dem PC nicht gefunden.',
+                  style: const TextStyle(color: Ks.soft, fontSize: 13),
+                ),
+              ),
+            ]),
             const SizedBox(height: 14),
             for (final line in const [
               (Icons.cloud_off_rounded, 'Keine Cloud. Die App spricht nur mit dem keyspot PC, und nur über das USB Kabel.'),
