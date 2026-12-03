@@ -149,10 +149,10 @@ class _TalkScreenState extends State<TalkScreen> {
             child: Row(
               children: [
                 _pill(
-                  icon: Icons.circle,
+                  icon: s.sync.syncing ? Icons.sync_rounded : online ? Icons.usb_rounded : Icons.usb_off_rounded,
                   iconColor: online ? Ks.lime : Ks.warn,
-                  iconSize: 9,
-                  label: online ? 'Lokal' : 'Ohne Server',
+                  label: online ? 'USB · ${_syncLabel(s.sync.lastSync)}' : 'Kein Kabel',
+                  onTap: _syncSheet,
                 ),
                 if (online) ...[
                   const SizedBox(width: 8),
@@ -218,6 +218,70 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
+  static String _syncLabel(DateTime? t) {
+    if (t == null) return 'noch nie abgeglichen';
+    final now = DateTime.now();
+    final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    if (t.year == now.year && t.month == now.month && t.day == now.day) return 'abgeglichen $hm';
+    return 'abgeglichen ${t.day}.${t.month}. $hm';
+  }
+
+  /// Abgleich mit dem keyspot PC: nur per Kabel, Anzeige wann zuletzt.
+  void _syncSheet() {
+    final s = widget.state;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Ks.navy,
+      builder: (ctx) => ListenableBuilder(
+        listenable: s,
+        builder: (ctx, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(s.sync.connected ? Icons.usb_rounded : Icons.usb_off_rounded,
+                  color: s.sync.connected ? Ks.lime : Ks.warn, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(s.sync.connected ? 'Per Kabel mit ${s.sync.pcName} verbunden' : 'Kein Kabel verbunden',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text('Zuletzt synchronisiert: ${_syncLabel(s.sync.lastSync).replaceFirst('abgeglichen ', '')}',
+                style: const TextStyle(color: Ks.soft, fontSize: 15)),
+            const SizedBox(height: 14),
+            for (final line in const [
+              (Icons.cloud_off_rounded, 'Keine Cloud. Die App spricht nur mit dem keyspot PC, und nur über das USB Kabel.'),
+              (Icons.lock_rounded, 'Auf dem Handy liegen die Daten verschlüsselt (AES 256), der Schlüssel im Android Keystore.'),
+              (Icons.sync_rounded, 'Sobald das Kabel steckt, gleicht die App automatisch ab, danach jede Minute.'),
+              (Icons.backup_outlined, 'Keine Google Sicherung der App Daten, kein Umzug auf ein anderes Handy.'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(line.$1, color: Ks.lime, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(line.$2, style: const TextStyle(color: Ks.soft, fontSize: 14, height: 1.35))),
+                ]),
+              ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: s.sync.connected && !s.sync.syncing ? s.syncNow : null,
+                icon: s.sync.syncing
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.sync_rounded),
+                label: Text(s.sync.connected ? 'Jetzt abgleichen' : 'Kabel anschließen zum Abgleichen'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   void _privacySheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -232,7 +296,8 @@ class _TalkScreenState extends State<TalkScreen> {
             Text('Deine Aufnahmen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             SizedBox(height: 10),
             Text(
-              'Alles bleibt auf deinem eigenen PC. Spracherkennung und Gemma laufen dort lokal. '
+              'Nichts geht in eine Cloud. Spracherkennung und Gemma laufen auf deinem keyspot PC, '
+              'erreichbar nur über das USB Kabel. Auf dem Handy liegt alles verschlüsselt. '
               'Mit Weckwort hört das Mikrofon dauerhaft mit. Abschnitte ohne „keyspot“ werden sofort gelöscht, '
               'nur Sätze mit Weckwort landen im Aufnahmeordner. Im Gesprächsmodus wird jeder Abschnitt '
               'gespeichert, bis du „tschüss“ sagst oder auf die Kugel tippst.',

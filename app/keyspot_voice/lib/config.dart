@@ -23,11 +23,11 @@ class AppConfig {
   /// Nur Demo: es gibt keine echte Verbindung und es wird nichts versendet.
   static const bool demoMode = true;
 
-  /// Lokaler Sprachserver auf dem PC (Whisper und Gemma, siehe server/).
-  /// 10.0.2.2 ist im Android Emulator der PC selbst. Für ein echtes Handy
-  /// beim Bauen überschreiben: --dart-define=KEYSPOT_SERVER=http://192.168.x.y:8765
+  /// Lokaler keyspot Dienst auf dem PC (Whisper, Gemma, Abgleich, siehe server/).
+  /// 127.0.0.1 ist das Handy selbst. Nur wenn das USB Kabel steckt, leitet
+  /// der PC diese Adresse per `adb reverse` auf sich um. Kein WLAN, keine Cloud.
   static const String serverUrl =
-      String.fromEnvironment('KEYSPOT_SERVER', defaultValue: 'http://10.0.2.2:8765');
+      String.fromEnvironment('KEYSPOT_SERVER', defaultValue: 'http://127.0.0.1:8765');
 
   /// Google Sprachausgabe, im Emulator Image mit Play Store vorhanden.
   static const String ttsEngine = 'com.google.android.tts';

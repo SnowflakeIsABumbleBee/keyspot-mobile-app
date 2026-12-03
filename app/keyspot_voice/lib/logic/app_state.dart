@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data/demo_data.dart';
+import '../services/local_store.dart';
 import '../services/recorder.dart';
+import '../services/usb_sync.dart';
 import '../services/voice_server.dart';
 import '../services/voice_service.dart';
 import 'auth.dart';
@@ -22,9 +24,19 @@ class SentItem {
 
 /// Der ganze Zustand der App. Die Ansichten hören mit ListenableBuilder zu.
 class AppState extends ChangeNotifier {
-  AppState(this.voice, {this.auth = const AuthService(), VoiceServer? server, Recorder? recorder})
+  AppState(this.voice,
+      {this.auth = const AuthService(), VoiceServer? server, Recorder? recorder, LocalStore? store, UsbSync? sync})
       : server = server ?? VoiceServer(),
-        recorder = recorder ?? Recorder();
+        recorder = recorder ?? Recorder(),
+        store = store ?? LocalStore(),
+        sync = sync ?? UsbSync();
+
+  /// Verschlüsselte Ablage auf dem Handy, nichts geht in eine Cloud.
+  final LocalStore store;
+
+  /// Austausch mit dem keyspot PC, nur per USB Kabel.
+  final UsbSync sync;
+  Timer? _syncTimer;
 
   final VoiceService voice;
   final AuthService auth;
@@ -114,8 +126,117 @@ class AppState extends ChangeNotifier {
       if (_recording) _stopRecording();
     };
     await voice.init();
+    final saved = await store.load();
+    if (saved != null) _restore(saved);
     await server.check();
     notifyListeners();
+    // In Tests kein Dauertimer.
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      _syncTimer ??= Timer.periodic(const Duration(seconds: 4), (_) => _syncTick());
+      unawaited(_syncTick());
+    }
+  }
+
+  // ---------------- Lokal speichern und per Kabel abgleichen ----------------
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (session != null) store.save(snapshot());
+  }
+
+  /// Alles, was die App sich merkt und mit dem PC austauscht.
+  Map<String, Object?> snapshot() => {
+        'version': 1,
+        'gemerkt': saved.toList(),
+        'verteilt': [
+          for (final e in sent)
+            {'teil': e.item.part.title, 'person': e.item.person.key, 'ausschreibung': e.tender, 'zeit': e.time.toIso8601String()},
+        ],
+        'verlauf': history,
+        'angebot': {
+          'ausschreibung': offer.tenderId,
+          'posten': {for (final i in offer.items) i.id: {'status': i.status.name, 'notiz': i.note}},
+          'bieterfragen': offer.questions,
+          'marge': offer.calc.marginPct,
+        },
+        'zuletzt_synchronisiert': sync.lastSync?.toIso8601String(),
+      };
+
+  static const _allParts = [Parts.liability, Parts.lot2, Parts.lot1, Parts.prices, Parts.safety, Parts.schedule];
+
+  void _restore(Map<String, dynamic> d) {
+    try {
+      saved
+        ..clear()
+        ..addAll([for (final x in (d['gemerkt'] as List? ?? const [])) '$x']);
+      sent.clear();
+      for (final e in (d['verteilt'] as List? ?? const [])) {
+        final m = e as Map<String, dynamic>;
+        final part = _allParts.where((p) => p.title == m['teil']).firstOrNull;
+        if (part == null) continue;
+        sent.add(SentItem(RouteItem(personByKey('${m['person']}'), part), '${m['ausschreibung']}',
+            DateTime.tryParse('${m['zeit']}') ?? DateTime.now()));
+      }
+      history
+        ..clear()
+        ..addAll([for (final x in (d['verlauf'] as List? ?? const [])) '$x']);
+      _applyOffer(d['angebot'] as Map<String, dynamic>?);
+      sync.lastSync = DateTime.tryParse('${d['zuletzt_synchronisiert']}');
+    } catch (_) {}
+  }
+
+  void _applyOffer(Map<String, dynamic>? a) {
+    if (a == null) return;
+    final posten = a['posten'] as Map<String, dynamic>? ?? const {};
+    for (final i in offer.items) {
+      final p = posten[i.id] as Map<String, dynamic>?;
+      if (p == null) continue;
+      i.status = ItemStatus.values.where((v) => v.name == p['status']).firstOrNull ?? i.status;
+      if (p['notiz'] is String) i.note = p['notiz'] as String;
+    }
+    if (a['bieterfragen'] is List) {
+      offer.questions
+        ..clear()
+        ..addAll([for (final q in a['bieterfragen'] as List) '$q']);
+    }
+    if (a['marge'] is num) offer.calc.marginPct = (a['marge'] as num).toDouble();
+  }
+
+  Future<void> _syncTick() async {
+    if (sync.syncing) return;
+    final ok = await sync.hello();
+    final was = sync.connected;
+    sync.connected = ok;
+    if (server.available != ok) {
+      server.available = ok;
+      notifyListeners();
+    }
+    if (!ok) {
+      if (was) notifyListeners();
+      return;
+    }
+    final stale = sync.lastSync == null || DateTime.now().difference(sync.lastSync!) > const Duration(minutes: 1);
+    if (session != null && (!was || stale)) await syncNow(quiet: was);
+  }
+
+  /// Gleicht sofort mit dem PC ab. Geht nur, wenn das Kabel steckt.
+  Future<void> syncNow({bool quiet = false}) async {
+    if (sync.syncing || session == null) return;
+    sync.syncing = true;
+    notifyListeners();
+    try {
+      final r = await sync.exchange({...snapshot(), 'geraet': 'Handy von ${session!.name}'});
+      // Was am PC geändert wurde (zum Beispiel Status im Büro), kommt aufs Handy.
+      _applyOffer(r['angebot'] as Map<String, dynamic>?);
+      sync.lastSync = DateTime.now();
+      if (!quiet) _toasts.add('Per USB mit ${sync.pcName} synchronisiert.');
+    } catch (_) {
+      if (!quiet) _toasts.add('Abgleich fehlgeschlagen. Steckt das Kabel?');
+    } finally {
+      sync.syncing = false;
+      notifyListeners();
+    }
   }
 
   /// Spracherkennung echt: über den Server (Whisper) oder Android.
@@ -476,6 +597,8 @@ class AppState extends ChangeNotifier {
     trainingHeard = '';
     trainingResult = null;
     notifyListeners();
+    // Abmelden löscht die verschlüsselte Datei und ihren Schlüssel.
+    await store.wipe();
   }
 
   void setTab(int i) {
@@ -829,6 +952,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _simTimer?.cancel();
     _recTimer?.cancel();
     recorder.dispose();

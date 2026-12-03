@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Klartext HTTP nur zum lokalen Sprachserver auf dem PC (Emulator: 10.0.2.2). -->
+<!-- Klartext nur zu 127.0.0.1. Diese Adresse erreicht den keyspot PC nur über
+     das USB Kabel (adb reverse). Alles andere ist ohnehin nicht vorgesehen. -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false"/>
     <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>
     </domain-config>
 </network-security-config>

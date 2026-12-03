@@ -16,7 +16,17 @@ Download des Whisper Modells. Ausschreibungsdaten bleiben erfunden.
 
 from __future__ import annotations
 
+import os as _os
+from pathlib import Path as _Path
+
+# Keine Cloud: Ist das Whisper Modell schon einmal geladen, fragt der Server
+# nie wieder im Internet nach (Hugging Face Offline Modus).
+if (_Path.home() / ".cache" / "huggingface" / "hub").exists():
+    _os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    _os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
 import argparse
+import subprocess
 import datetime as dt
 import json
 import logging
@@ -40,6 +50,10 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 GEMMA_MODEL = os.environ.get("KEYSPOT_GEMMA", "gemma4:e4b")
 WHISPER_MODEL = os.environ.get("KEYSPOT_WHISPER", "small")
 RECORDINGS = Path(os.environ.get("KEYSPOT_AUFNAHMEN", Path(__file__).resolve().parent.parent / "aufnahmen"))
+SYNC_DIR = Path(os.environ.get("KEYSPOT_SYNC", Path(__file__).resolve().parent / "sync"))
+ADB = os.environ.get("KEYSPOT_ADB", str(Path(os.environ.get("ANDROID_HOME", "")) / "platform-tools" / "adb.exe"))
+PORT = 8765
+USB_DEVICES: dict[str, str] = {}
 
 # Fachwoerter, damit Whisper sie richtig schreibt.
 WHISPER_PROMPT = (
@@ -454,6 +468,63 @@ def wake(
     return JSONResponse(result)
 
 
+# ---------------- Abgleich per USB Kabel ----------------
+
+
+def usb_watch():
+    """Sobald ein Handy per Kabel steckt, wird 127.0.0.1:8765 auf dem Handy
+    auf diesen PC umgeleitet (adb reverse). Nur so erreicht die App den PC."""
+    while True:
+        try:
+            out = subprocess.run([ADB, "devices"], capture_output=True, text=True, timeout=10).stdout
+            now = {}
+            for line in out.splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 2 and parts[1] == "device":
+                    now[parts[0]] = "device"
+            for dev in now:
+                if dev not in USB_DEVICES:
+                    subprocess.run([ADB, "-s", dev, "reverse", f"tcp:{PORT}", f"tcp:{PORT}"],
+                                   capture_output=True, timeout=10)
+                    log.info("Handy per Kabel verbunden: %s, Abgleich bereit", dev)
+            for dev in list(USB_DEVICES):
+                if dev not in now:
+                    log.info("Handy getrennt: %s", dev)
+            USB_DEVICES.clear()
+            USB_DEVICES.update(now)
+        except Exception as e:  # adb fehlt oder haengt: weiter versuchen
+            log.debug("adb: %s", e)
+        time.sleep(3)
+
+
+@app.get("/sync/hello")
+def sync_hello():
+    return {"ok": True, "pc": "keyspot PC", "zeit": dt.datetime.now().isoformat(timespec="seconds")}
+
+
+@app.post("/sync")
+def sync(payload: dict):
+    """Nimmt den Stand des Handys entgegen und gibt den Stand des PCs zurueck.
+    Am PC liegt alles im Sync Ordner, nichts geht in eine Cloud."""
+    SYNC_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().isoformat(timespec="seconds")
+    payload["empfangen"] = stamp
+    (SYNC_DIR / "handy_stand.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    pc_file = SYNC_DIR / "pc_stand.json"
+    pc = {}
+    if pc_file.exists():
+        try:
+            pc = json.loads(pc_file.read_text(encoding="utf-8"))
+        except ValueError:
+            pc = {}
+    else:
+        # Beim ersten Mal uebernimmt der PC den Stand des Handys als Vorlage.
+        pc = {"angebot": payload.get("angebot", {})}
+        pc_file.write_text(json.dumps(pc, ensure_ascii=False, indent=2), encoding="utf-8")
+    log.info("Abgleich mit %s", payload.get("geraet", "Handy"))
+    return {"ok": True, "zeit": stamp, **pc}
+
+
 @app.post("/transcribe")
 def transcribe_only(audio: UploadFile = File(...)):
     """Gespraechsmodus: nur Spracherkennung fuer einen Abschnitt. Die App
@@ -499,19 +570,23 @@ def voice(
 
 
 def main():
-    global GEMMA_MODEL, WHISPER_MODEL, RECORDINGS
+    global GEMMA_MODEL, WHISPER_MODEL, RECORDINGS, SYNC_DIR, PORT
     p = argparse.ArgumentParser()
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--gemma", default=GEMMA_MODEL)
     p.add_argument("--whisper", default=WHISPER_MODEL)
     p.add_argument("--aufnahmen", default=str(RECORDINGS))
+    p.add_argument("--sync", default=str(SYNC_DIR))
     a = p.parse_args()
     GEMMA_MODEL, WHISPER_MODEL, RECORDINGS = a.gemma, a.whisper, Path(a.aufnahmen)
+    SYNC_DIR, PORT = Path(a.sync), a.port
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     # Modelle vorwaermen, damit die erste Frage schnell geht.
     threading.Thread(target=whisper, daemon=True).start()
     threading.Thread(target=lambda: understand("Hallo"), daemon=True).start()
-    # Nur lokal erreichbar. Der Emulator kommt ueber 10.0.2.2 trotzdem dran.
+    threading.Thread(target=usb_watch, daemon=True).start()
+    # Nur auf diesem PC erreichbar, nicht im Netzwerk. Das Handy kommt nur
+    # ueber das USB Kabel dran (adb reverse).
     uvicorn.run(app, host="127.0.0.1", port=a.port)
 
 

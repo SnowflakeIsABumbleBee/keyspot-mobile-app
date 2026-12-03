@@ -60,6 +60,7 @@ class VoiceService {
       }
       await _tts.setVolume(1.0);
       await _tts.setLanguage(AppConfig.ttsLanguage);
+      await _offlineVoice();
       await _tts.setSpeechRate(AppConfig.defaultSpeechRate);
       await _tts.awaitSpeakCompletion(true);
     } catch (_) {
@@ -68,6 +69,23 @@ class VoiceService {
   }
 
   bool get isListening => _stt.isListening;
+
+  /// Wählt eine deutsche Stimme, die ohne Internet auskommt. Netzstimmen
+  /// würden den vorgelesenen Text an einen Server schicken.
+  Future<void> _offlineVoice() async {
+    try {
+      final voices = (await _tts.getVoices as List?) ?? const [];
+      for (final v in voices) {
+        final m = Map<String, dynamic>.from(v as Map);
+        final locale = '${m['locale']}'.toLowerCase();
+        final network = '${m['network_required']}' == '1' || '${m['name']}'.contains('network');
+        if (locale.startsWith('de') && !network) {
+          await _tts.setVoice({'name': '${m['name']}', 'locale': '${m['locale']}'});
+          return;
+        }
+      }
+    } catch (_) {}
+  }
 
   Future<void> listen({
     required void Function(String words, bool isFinal) onResult,
@@ -83,6 +101,8 @@ class VoiceService {
         pauseFor: AppConfig.pauseFor,
         partialResults: true,
         listenMode: ListenMode.dictation,
+        // Nur Erkennung auf dem Gerät, nichts geht an Google Server.
+        onDevice: true,
         cancelOnError: true,
       ),
     );
