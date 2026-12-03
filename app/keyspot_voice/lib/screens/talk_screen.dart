@@ -582,6 +582,23 @@ class _TalkScreenState extends State<TalkScreen> {
             (Icons.volume_off_rounded, 'Stopp', () => s.voice.stopSpeaking(), false),
             (Icons.chevron_right_rounded, 'Weiter', s.cardIndex < cards.length - 1 ? () => s.step(1) : null, true),
           ]),
+          if (s.followUps.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('DAZU PASST', style: kicker),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final q in s.followUps)
+                ActionChip(
+                  avatar: const Icon(Icons.subdirectory_arrow_right_rounded, size: 16, color: Ks.lime),
+                  label: Text(q),
+                  labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
+                  backgroundColor: Ks.card,
+                  side: const BorderSide(color: Ks.line),
+                  shape: const StadiumBorder(),
+                  onPressed: () => s.handle(q),
+                ),
+            ]),
+          ],
         ],
       );
     }

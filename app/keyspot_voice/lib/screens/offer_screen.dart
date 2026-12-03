@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic/app_state.dart';
 import '../logic/offer.dart';
+import '../logic/package_qa.dart';
 import '../theme.dart';
 import '../widgets/fx.dart';
 import '../widgets/widgets.dart';
@@ -15,6 +16,9 @@ class OfferScreen extends StatelessWidget {
   static const _commands = [
     'Wie weit ist das Angebot?',
     'Sollen wir mitbieten?',
+    'Wie hoch ist die Vertragsstrafe?',
+    'Und die Obergrenze?',
+    'Fehlt etwas im Paket?',
     'Rechne mit 4 Prozent Marge',
     'Bieterfrage: Gilt der Deckel der Vertragsstrafe auch für Los 2?',
     'Frag die Nachunternehmer an',
@@ -94,6 +98,10 @@ class OfferScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 18),
+          _termine(state.package),
+          const SizedBox(height: 14),
+          _vertrag(state.package),
+          const SizedBox(height: 14),
           _goNoGo(o),
           const SizedBox(height: 14),
           _calculation(context, o),
@@ -117,6 +125,108 @@ class OfferScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// Termine mit gilt und bisher, dazu die Prüfung der Reihenfolge.
+  Widget _termine(Package p) {
+    final warn = p.zeitfolge();
+    final list = p.termine.toList()..sort((a, b) => a.date!.compareTo(b.date!));
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('TERMINE AUS DEM PAKET', style: kicker)),
+          Tag(warn.isEmpty ? 'Reihenfolge stimmt' : '${warn.length} prüfen', ok: warn.isEmpty),
+        ]),
+        const SizedBox(height: 10),
+        for (final f in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(top: 5, right: 10),
+                decoration: BoxDecoration(color: f.key == 'angebotsfrist' ? Ks.lime : Ks.blue, shape: BoxShape.circle),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(f.label, style: const TextStyle(color: Ks.soft, fontSize: 12)),
+                  Row(children: [
+                    Flexible(child: Text(f.value, style: const TextStyle(fontWeight: FontWeight.w700))),
+                    if (f.bisher != null) ...[
+                      const SizedBox(width: 6),
+                      const Tag('gilt', ok: true),
+                    ],
+                  ]),
+                  if (f.bisher != null)
+                    Text('bisher ${f.bisher} · ${f.bisherSource}',
+                        style: const TextStyle(color: Ks.muted, fontSize: 12, decoration: TextDecoration.lineThrough)),
+                ]),
+              ),
+              _source(f.source),
+            ]),
+          ),
+        for (final w in warn) Text(w, style: const TextStyle(color: Ks.warn, fontSize: 12)),
+      ]),
+    );
+  }
+
+  /// Vertrag auf einen Blick: Werte gegen eure Grenzen.
+  Widget _vertrag(Package p) {
+    final rows = p.vertrag.toList();
+    final over = rows.where((f) => f.ampel == Ampel.ueber).length;
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('VERTRAG AUF EINEN BLICK', style: kicker)),
+          if (over > 0) Tag('$over über eurer Grenze'),
+        ]),
+        const SizedBox(height: 10),
+        for (final f in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(top: 5, right: 10),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: switch (f.ampel) {
+                    Ampel.ueber => Ks.red,
+                    Ampel.klaeren => Ks.warn,
+                    Ampel.ok => Ks.lime,
+                    null => Ks.muted,
+                  },
+                ),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(f.label, style: const TextStyle(color: Ks.soft, fontSize: 12)),
+                  Text(f.value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (f.bisher != null)
+                    Text('gilt laut Nachtrag, bisher ${f.bisher}', style: const TextStyle(color: Ks.muted, fontSize: 12)),
+                  if (f.ampel == Ampel.ueber && f.note != null)
+                    Text(f.note!, style: const TextStyle(color: Ks.red, fontSize: 12)),
+                ]),
+              ),
+              _source(f.source),
+            ]),
+          ),
+        if (p.missing.isNotEmpty) ...[
+          const Divider(color: Ks.line),
+          Text('Im Paket erwähnt, aber nicht hochgeladen: ${p.missing.map((m) => m.$1).join(', ')}',
+              style: const TextStyle(color: Ks.warn, fontSize: 12)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _source(String s) => Container(
+        margin: const EdgeInsets.only(left: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Ks.line)),
+        child: Text(s, style: const TextStyle(color: Ks.blue, fontSize: 11, fontWeight: FontWeight.w600)),
+      );
 
   Widget _goNoGo(Offer o) {
     final s = o.goScores;

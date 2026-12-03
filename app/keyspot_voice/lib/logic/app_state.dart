@@ -14,6 +14,7 @@ import 'auth.dart';
 import 'conversation.dart';
 import 'intent.dart';
 import 'offer.dart';
+import 'package_qa.dart';
 
 class SentItem {
   const SentItem(this.item, this.tender, this.time);
@@ -29,7 +30,9 @@ class AppState extends ChangeNotifier {
       : server = server ?? VoiceServer(),
         recorder = recorder ?? Recorder(),
         store = store ?? LocalStore(),
-        sync = sync ?? UsbSync();
+        sync = sync ?? UsbSync() {
+    rahmendatenForBot = () => rahmendatenSaetze(package);
+  }
 
   /// Verschlüsselte Ablage auf dem Handy, nichts geht in eine Cloud.
   final LocalStore store;
@@ -56,6 +59,13 @@ class AppState extends ChangeNotifier {
 
   /// Das Angebot, an dem das Bid Team gerade arbeitet (erfunden).
   final Offer offer = Offer.nordheide();
+
+  /// Rahmendaten der Ausschreibung Nordheide für Fragen zum Paket.
+  final Package package = Package.nordheide();
+  final QaMemory qaMemory = QaMemory();
+
+  /// Vorgeschlagene Folgefragen unter der letzten Antwort.
+  List<String> followUps = const [];
 
   /// Gesprächsmodus: Mikrofon bleibt an, Aufträge laufen Stück für Stück.
   bool conversation = false;
@@ -471,6 +481,7 @@ class AppState extends ChangeNotifier {
     conversation = false;
     _convToken++;
     _convBuffer = '';
+    qaMemory.clear();
     await recorder.cancelSegment();
     recordStatus = sayBye ? 'Gespräch beendet. Bis später!' : 'Gespräch beendet.';
     notifyListeners();
@@ -722,11 +733,23 @@ class AppState extends ChangeNotifier {
   /// Versteht einen Satz: mit Gemma, wenn der Server läuft, sonst mit Regeln.
   /// Angebotsthemen versteht die App selbst, schnell und ohne Server.
   bool _tryOffer(String text) {
+    if (_tryPackage(text)) return true;
     final r = offerCommand(text, offer);
     if (r == null) return false;
     _remember(text);
     pending = null;
     _showCards(r.cards);
+    return true;
+  }
+
+  /// Fragen zum Paket beantwortet die App selbst aus den Rahmendaten, mit Fundstelle.
+  bool _tryPackage(String text) {
+    if (offerCommand(text, Offer.nordheide()) != null) return false;
+    final r = packageQuestion(text, package, qaMemory);
+    if (r == null) return false;
+    _remember(text);
+    pending = null;
+    _showCards(r.cards, followUps: r.followUps);
     return true;
   }
 
@@ -789,7 +812,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _showCards(List<InfoCard> list) {
+  void _showCards(List<InfoCard> list, {List<String> followUps = const []}) {
+    this.followUps = followUps;
     cards = list;
     cardIndex = 0;
     tab = 0;

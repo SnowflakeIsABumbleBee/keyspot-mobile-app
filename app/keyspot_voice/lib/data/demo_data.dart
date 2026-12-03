@@ -201,6 +201,9 @@ Tender? tenderById(String id) {
   return null;
 }
 
+/// Wird von package_qa gesetzt, damit demo_data nicht davon abhängt.
+List<String> Function()? rahmendatenForBot;
+
 /// Was der keyspot Assistent über die Daten wissen darf, damit er Fragen
 /// wie „Welche Ausschreibungen laufen bis Mitte Januar ab?“ beantworten kann.
 Map<String, Object> botContext() => {
@@ -223,6 +226,7 @@ Map<String, Object> botContext() => {
       ],
       'naechstes_meeting': [for (final c in briefingCards) c.spoken],
       'vertrag_nordheide': [for (final c in penaltyCards) c.spoken],
+      'rahmendaten_nordheide': rahmendatenForBot?.call() ?? const [],
       'eure_grenzen': 'Vertragsstrafe höchstens 5 % Deckel, Haftung nur begrenzt, Zahlungsziel höchstens 30 Tage.',
     };
 
@@ -237,6 +241,8 @@ const exampleCommands = <String>[
   'Welche Fristen laufen bald ab?',
   'Bereite mich auf die Bieterrunde vor',
   'Lies mir die Vertragsstrafe vor',
+  'Wann ist die Angebotsfrist?',
+  'Fehlt etwas im Paket?',
   'Schick die Haftung an Recht und Los 2 an Jonas',
   'Merk dir Nordheide',
 ];
