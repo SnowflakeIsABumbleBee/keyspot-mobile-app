@@ -6,6 +6,8 @@ import '../logic/offer.dart';
 import '../logic/package_qa.dart';
 import '../theme.dart';
 import '../widgets/fx.dart';
+import '../widgets/fx2.dart';
+import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
 
 /// Angebots Cockpit: vom Fund bis zur Abgabe, unterwegs steuerbar.
@@ -31,7 +33,8 @@ class OfferScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final o = state.offer;
     final t = o.tender;
-    return FadeEdges(
+    return Stack(children: [
+      FadeEdges(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
@@ -79,6 +82,8 @@ class OfferScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
+          _phases(o),
+          const SizedBox(height: 12),
           SizedBox(
             height: 40,
             child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -121,10 +126,147 @@ class OfferScreen extends StatelessWidget {
                 child: GlassPanel(radius: 14, padding: const EdgeInsets.all(12), child: Text(q, style: const TextStyle(color: Ks.soft))),
               ),
           ],
+          const SizedBox(height: 18),
+          _board(o),
+          const SizedBox(height: 14),
+          _gantt(o),
+          const SizedBox(height: 14),
+          _finish(context, o),
+          const SizedBox(height: 70),
         ],
       ),
+      ),
+      Positioned(
+        right: 16,
+        bottom: 16,
+        child: FabMenu(actions: [
+          (Icons.mic_rounded, 'Status per Sprache', () => state.handle('Was ist noch offen?')),
+          (Icons.help_outline_rounded, 'Bieterfrage', () => state.handle('Stell eine Bieterfrage zur Vertragsstrafe')),
+          (Icons.notifications_active_outlined, 'Erinnere Jonas', () => state.handle('Erinnere Jonas')),
+        ]),
+      ),
+    ]);
+  }
+
+  static DateTime? _date(String d) {
+    final m = RegExp(r'(\d{1,2})\.(\d{1,2})\.(\d{4})').firstMatch(d);
+    if (m == null) return null;
+    return DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
+  }
+
+  /// Phasen, Countdown im Klappzahlen Stil und Aktivitätsringe je Bereich.
+  Widget _phases(Offer o) {
+    final t = o.tender;
+    final due = t == null ? null : _date(t.deadline);
+    final current = state.submitted ? 5 : state.released ? 4 : o.progress >= 0.75 ? 3 : o.progress >= 0.4 ? 2 : 1;
+    double share(Set<String> groups) {
+      final l = o.items.where((i) => groups.contains(i.group)).toList();
+      return l.isEmpty ? 0 : l.where((i) => i.status == ItemStatus.fertig).length / l.length;
+    }
+
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('PHASEN BIS ZUR ABGABE', style: kicker),
+        const SizedBox(height: 10),
+        PhaseStepper(phases: const ['Go', 'Eignung', 'Kalkulation', 'Freigabe', 'Abgabe'], current: current),
+        if (due != null) ...[
+          const SizedBox(height: 14),
+          const Text('NOCH BIS ZUR FRIST', style: kicker),
+          const SizedBox(height: 8),
+          FlipCountdown(until: due.add(const Duration(hours: 10))),
+        ],
+        const SizedBox(height: 14),
+        Row(children: [
+          ActivityRings(rings: [
+            ('Eignung', share({'Eignung', 'Entscheidung'}), Ks.lime),
+            ('Kalkulation', share({'Kalkulation', 'Technik'}), Ks.blue),
+            ('Recht', share({'Recht', 'Formblätter', 'Abgabe'}), const Color(0xFFB98CFF)),
+          ], size: 104),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final (l, c) in [('Eignung und Go', Ks.lime), ('Kalkulation und Technik', Ks.blue), ('Recht und Abgabe', Color(0xFFB98CFF))])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Text(l, style: const TextStyle(color: Ks.soft, fontSize: 12)),
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+      ]),
     );
   }
+
+  /// Kanban: Posten lange drücken und in eine andere Spalte ziehen.
+  Widget _board(Offer o) {
+    const cols = {'offen': ItemStatus.offen, 'in Arbeit': ItemStatus.inArbeit, 'kritisch': ItemStatus.kritisch, 'fertig': ItemStatus.fertig};
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('BRETT NACH STATUS', style: kicker),
+      const Text('Lange drücken und in eine andere Spalte ziehen.', style: mutedStyle),
+      const SizedBox(height: 8),
+      KanbanBoard<OfferItem>(
+        columns: cols.keys.toList(),
+        itemsOf: (c) => o.items.where((i) => i.status == cols[c]).toList(),
+        titleOf: (i) => i.title,
+        colorOf: (c) => switch (cols[c]!) {
+          ItemStatus.fertig => Ks.lime,
+          ItemStatus.kritisch => Ks.red,
+          ItemStatus.inArbeit => Ks.blue,
+          ItemStatus.offen => Ks.muted,
+        },
+        onMove: (i, c) => state.setItemStatus(i, cols[c]!),
+      ),
+    ]);
+  }
+
+  /// Gantt: jeder offene Posten als Balken von heute bis zu seinem Termin.
+  Widget _gantt(Offer o) {
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day);
+    final rows = <(String, DateTime, DateTime, Color)>[];
+    for (final i in o.items.where((i) => i.status != ItemStatus.fertig)) {
+      final d = _date(i.due);
+      if (d == null) continue;
+      rows.add((i.title.split(',').first, start, d.isBefore(start) ? start.add(const Duration(days: 1)) : d,
+          i.status == ItemStatus.kritisch ? Ks.red : i.status == ItemStatus.inArbeit ? Ks.blue : Ks.soft));
+    }
+    rows.sort((a, b) => a.$3.compareTo(b.$3));
+    final end = rows.isEmpty ? start.add(const Duration(days: 30)) : rows.last.$3.add(const Duration(days: 2));
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ZEITPLAN DER OFFENEN POSTEN', style: kicker),
+        const SizedBox(height: 10),
+        if (rows.isEmpty) const Text('Alles fertig.', style: TextStyle(color: Ks.lime)) else GanttChart(rows: rows.take(9).toList(), start: start, end: end),
+      ]),
+    );
+  }
+
+  /// Freigabe durch Halten, Abgabe durch Schieben. Beides nur simuliert.
+  Widget _finish(BuildContext context, Offer o) => TiltCard(
+        child: GlassPanel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('FREIGABE UND ABGABE', style: kicker),
+            const SizedBox(height: 4),
+            const Text('Simuliert. Es geht nichts an den Auftraggeber.', style: mutedStyle),
+            const SizedBox(height: 12),
+            if (!state.released)
+              HoldToConfirm(label: 'Zum Freigeben gedrückt halten', onConfirmed: state.release)
+            else
+              const Tag('Freigegeben', ok: true),
+            const SizedBox(height: 12),
+            if (state.released && !state.submitted)
+              SlideToConfirm(label: 'Zum Abgeben schieben', onConfirmed: state.submit)
+            else if (state.submitted)
+              const Tag('Abgegeben, simuliert', ok: true)
+            else
+              const Text('Abgeben geht erst nach der Freigabe.', style: TextStyle(color: Ks.muted, fontSize: 12)),
+          ]),
+        ),
+      );
 
   /// Termine mit gilt und bisher, dazu die Prüfung der Reihenfolge.
   Widget _termine(Package p) {
@@ -214,6 +356,7 @@ class OfferScreen extends StatelessWidget {
               _source(f.source),
             ]),
           ),
+        ..._bullets(rows),
         if (p.missing.isNotEmpty) ...[
           const Divider(color: Ks.line),
           Text('Im Paket erwähnt, aber nicht hochgeladen: ${p.missing.map((m) => m.$1).join(', ')}',
@@ -221,6 +364,29 @@ class OfferScreen extends StatelessWidget {
         ],
       ]),
     );
+  }
+
+  /// Soll und Ist als Bullet Balken: der Strich ist eure Grenze.
+  List<Widget> _bullets(List<Fact> rows) {
+    const limits = {
+      'strafe_deckel': ('Deckel Vertragsstrafe', 5.0, 15.0, '%'),
+      'buergschaft': ('Bürgschaft', 5.0, 15.0, '%'),
+      'zahlungsziel': ('Zahlungsziel', 30.0, 90.0, 'Tage'),
+      'gewaehrleistung': ('Gewährleistung', 5.0, 10.0, 'Jahre'),
+    };
+    final out = <Widget>[];
+    for (final f in rows) {
+      final l = limits[f.key];
+      final m = RegExp(r'(\d+(?:,\d+)?)').firstMatch(f.value);
+      if (l == null || m == null) continue;
+      final v = double.parse(m[1]!.replaceAll(',', '.'));
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: BulletBar(label: l.$1, value: v, limit: l.$2, max: l.$3, unit: l.$4),
+      ));
+    }
+    if (out.isEmpty) return out;
+    return [const Divider(color: Ks.line), const Text('SOLL UND IST, DER STRICH IST EURE GRENZE', style: kicker), ...out, const SizedBox(height: 6)];
   }
 
   Widget _source(String s) => Container(
@@ -238,7 +404,9 @@ class OfferScreen extends StatelessWidget {
           Expanded(child: Text('GO ODER NO GO', style: kicker)),
           Tag('Go', ok: true),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
+        Center(child: RadarChart(values: s, size: 230)),
+        const SizedBox(height: 6),
         for (final e in s.entries) ...[
           Row(children: [
             Expanded(child: Text(e.key, style: const TextStyle(color: Ks.soft, fontSize: 13))),
@@ -278,7 +446,10 @@ class OfferScreen extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('KALKULATION', style: kicker),
         const SizedBox(height: 6),
-        Text(euro(c.total), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Odometer(value: (c.total / 1000).round(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+          const Padding(padding: EdgeInsets.only(bottom: 4, left: 4), child: Text('Tsd. €', style: TextStyle(color: Ks.soft))),
+        ]),
         Text(
           diff > 0 ? '${pct(diff)} über Schätzwert ${euro(c.estimate)}' : '${pct(-diff)} unter Schätzwert ${euro(c.estimate)}',
           style: TextStyle(color: diff > 3 ? Ks.warn : Ks.lime, fontSize: 13, fontWeight: FontWeight.w600),
@@ -302,6 +473,12 @@ class OfferScreen extends StatelessWidget {
               const SizedBox(width: 4),
               Text('${p.$1} ${euro(p.$2)}', style: const TextStyle(color: Ks.soft, fontSize: 11)),
             ]),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          DonutChart(parts: parts, center: pct(c.marginPct), caption: 'Marge', size: 120),
+          const SizedBox(width: 12),
+          Expanded(child: WaterfallChart(steps: [for (final p in parts) (p.$1, p.$2)], totalLabel: 'Angebot', height: 140)),
         ]),
         const SizedBox(height: 10),
         Row(children: [

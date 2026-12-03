@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic/app_state.dart';
 import '../services/app_exit.dart';
 import '../theme.dart';
+import '../widgets/fx2.dart';
 import '../widgets/widgets.dart';
 
 /// Profil mit Konto, Firma, Rollen und Abmelden.
@@ -19,7 +20,8 @@ class ProfileScreen extends StatelessWidget {
         if (p == null) return const SizedBox.shrink();
         return Scaffold(
           appBar: AppBar(title: const Text('Profil')),
-          body: ListView(
+          body: AuroraBackground(
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               Row(children: [
@@ -84,6 +86,7 @@ class ProfileScreen extends StatelessWidget {
                       : 'Verlauf und Verteilliste dieser Sitzung werden gelöscht.',
                   textAlign: TextAlign.center, style: TextStyle(color: Ks.muted, fontSize: 12)),
             ],
+          ),
           ),
         );
       },

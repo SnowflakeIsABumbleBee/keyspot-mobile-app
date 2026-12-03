@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
 import '../widgets/fx.dart';
+import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
 
 class SentScreen extends StatelessWidget {
@@ -40,6 +41,14 @@ class SentScreen extends StatelessWidget {
             ]),
           )
         else ...[
+          GlassPanel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('WAS WOHIN GING', style: kicker),
+              const SizedBox(height: 10),
+              SankeyFlow(links: _flows()),
+            ]),
+          ),
+          const SizedBox(height: 14),
           // Zeitleiste: jede Aufgabe ein Punkt, verbunden durch eine Linie.
           for (final (i, e) in state.sent.indexed)
             Stagger(
@@ -111,6 +120,15 @@ class SentScreen extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  List<(String, String, double)> _flows() {
+    final m = <(String, String), double>{};
+    for (final e in state.sent) {
+      final k = (e.tender.split(',').first, e.item.person.team);
+      m[k] = (m[k] ?? 0) + 1;
+    }
+    return [for (final e in m.entries) (e.key.$1, e.key.$2, e.value)];
   }
 
   static String _hhmm(DateTime t) =>

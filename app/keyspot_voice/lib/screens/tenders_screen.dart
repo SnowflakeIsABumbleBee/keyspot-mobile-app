@@ -5,6 +5,7 @@ import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
 import '../widgets/fx.dart';
+import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
 
 enum _Sort { passung, frist }
@@ -111,6 +112,8 @@ class _TendersScreenState extends State<TendersScreen> {
             ],
             if (_query.isEmpty) ...[
               const SizedBox(height: 18),
+              _overview(context, s),
+              const SizedBox(height: 18),
               const Text('TOP PASSUNG', style: kicker),
               const SizedBox(height: 8),
               // Karussell (Material 3 CarouselView)
@@ -214,6 +217,40 @@ class _TendersScreenState extends State<TendersScreen> {
         ]),
       );
 
+  static double _mio(String v) {
+    final m = RegExp(r'(\d+(?:[.,]\d+)*)').firstMatch(v);
+    if (m == null) return 0.5;
+    final raw = m[1]!;
+    if (v.contains('Mio')) return double.parse(raw.replaceAll('.', '').replaceAll(',', '.'));
+    return double.parse(raw.replaceAll('.', '').replaceAll(',', '.')) / 1000000;
+  }
+
+  /// Überblick: Blasen nach Frist und Passung, dazu der Trichter vom Fund zum Angebot.
+  Widget _overview(BuildContext context, AppState s) {
+    final ts = allTenders.toList();
+    return GlassPanel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ÜBERBLICK', style: kicker),
+        const Text('Links knappe Frist, oben gute Passung, groß heißt viel Auftragswert. Antippen öffnet.', style: mutedStyle),
+        const SizedBox(height: 10),
+        BubbleChart(
+          points: [for (final t in ts) (t.title.split(',').first, t.daysLeft.toDouble(), t.score.toDouble(), _mio(t.value))],
+          onTap: (i) => _details(context, ts[i]),
+        ),
+        const SizedBox(height: 16),
+        const Text('VOM FUND ZUM ANGEBOT', style: kicker),
+        const SizedBox(height: 8),
+        FunnelChart(stages: [
+          ('Gefunden', 1248),
+          ('Passend', ts.length * 6),
+          ('Gemerkt', s.saved.length + 3),
+          ('Verteilt', s.sent.length + 2),
+          ('Im Angebot', 1),
+        ]),
+      ]),
+    );
+  }
+
   /// Ziehbares Detailblatt (DraggableScrollableSheet).
   void _details(BuildContext context, Tender t) {
     final s = widget.state;
@@ -236,6 +273,8 @@ class _TendersScreenState extends State<TendersScreen> {
             const SizedBox(height: 4),
             Text('${t.buyer} · ${t.region} · ${t.portal}', style: mutedStyle),
             const SizedBox(height: 16),
+            Center(child: GaugeMeter(value: t.score, label: 'Passung zu eurem Profil')),
+            const SizedBox(height: 12),
             const Text('BEARBEITUNGSZEIT VERBRAUCHT', style: kicker),
             const SizedBox(height: 6),
             WavyProgress(value: 1 - t.daysLeft / 60, color: t.daysLeft <= 14 ? Ks.red : Ks.lime),

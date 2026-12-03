@@ -6,7 +6,10 @@ import '../config.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../logic/question_log.dart' show signature;
 import '../widgets/fx.dart';
+import '../widgets/fx2.dart';
+import '../widgets/viz.dart';
 import '../widgets/voice_orb.dart';
 import '../widgets/widgets.dart';
 
@@ -86,6 +89,13 @@ class _TalkScreenState extends State<TalkScreen> {
                 const Text('Was soll ich für dich vorbereiten?', style: TextStyle(color: Ks.muted, fontSize: 15)),
               ],
               Center(
+                child: LivePill(
+                  text: s.thinking ? 'keyspot denkt nach' : 'Ich höre zu',
+                  icon: s.thinking ? Icons.auto_awesome_rounded : Icons.graphic_eq_rounded,
+                  visible: s.listening || s.thinking,
+                ),
+              ),
+              Center(
                 child: VoiceOrb(state: s, onPressed: s.pressTalk, size: s.driveMode ? 240 : 170),
               ),
               AnimatedSwitcher(
@@ -110,12 +120,7 @@ class _TalkScreenState extends State<TalkScreen> {
               ),
               if (s.thinking) ...[
                 const SizedBox(height: 10),
-                const Center(
-                  child: SizedBox(
-                    width: 140,
-                    child: LinearProgressIndicator(minHeight: 4, borderRadius: BorderRadius.all(Radius.circular(2))),
-                  ),
-                ),
+                const Center(child: MorphLoader(size: 44)),
               ],
               const SizedBox(height: 20),
               KeyedSubtree(key: _answerKey, child: _answer(context)),
@@ -501,6 +506,27 @@ class _TalkScreenState extends State<TalkScreen> {
           }
 
           final children = <Widget>[];
+          if (query.isEmpty && s.log.entries.isNotEmpty) {
+            final perDay = <DateTime, int>{};
+            final words = <String, int>{};
+            for (final e in s.log.entries) {
+              final d = DateTime(e.time.year, e.time.month, e.time.day);
+              perDay[d] = (perDay[d] ?? 0) + 1;
+              for (final w in signature(e.question)) {
+                if (w.length > 2) words[w] = (words[w] ?? 0) + 1;
+              }
+            }
+            final top = (words.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(14);
+            children.addAll([
+              const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('WANN DU FRAGST', style: kicker)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: CalendarHeatmap(counts: perDay, weeks: 12)),
+              const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 6), child: Text('WORÜBER DU FRAGST', style: kicker)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: WordCloud(words: Map.fromEntries(top), onTap: (w) => setSheet(() => query = w)),
+              ),
+            ]);
+          }
           String? lastDay;
           for (final e in found) {
             final d = day(e.time);
@@ -728,6 +754,11 @@ class _TalkScreenState extends State<TalkScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _bento(),
+        const SizedBox(height: 12),
+        Marquee(items: [
+          for (final t in (allTenders.toList()..sort((a, b) => a.daysLeft.compareTo(b.daysLeft))).take(5))
+            '${t.title.split(',').first}: noch ${t.daysLeft} Tage',
+        ]),
         if (s.log.frequent().isNotEmpty) ...[
           const SizedBox(height: 14),
           _frequent(),

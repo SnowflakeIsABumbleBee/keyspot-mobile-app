@@ -815,6 +815,33 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setItemStatus(OfferItem item, ItemStatus st) {
+    if (item.status == st) return;
+    item.status = st;
+    toast('${item.title}: jetzt ${st.label}');
+    notifyListeners();
+  }
+
+  /// Freigabe und Abgabe sind im Prototyp nur simuliert.
+  bool released = false;
+  bool submitted = false;
+
+  void release() {
+    released = true;
+    final a = offer.items.where((i) => i.id == 'approval');
+    if (a.isNotEmpty) a.first.status = ItemStatus.fertig;
+    toast('Freigabe erteilt. Im Prototyp nur simuliert.');
+    notifyListeners();
+  }
+
+  void submit() {
+    submitted = true;
+    final a = offer.items.where((i) => i.id == 'submit');
+    if (a.isNotEmpty) a.first.status = ItemStatus.fertig;
+    toast('Abgabe simuliert. Es wurde nichts hochgeladen.');
+    notifyListeners();
+  }
+
   void setMargin(double v) {
     offer.calc.marginPct = v;
     notifyListeners();
