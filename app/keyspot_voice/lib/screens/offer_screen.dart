@@ -255,7 +255,13 @@ class OfferScreen extends StatelessWidget {
   /// Termine mit gilt und bisher, dazu die Prüfung der Reihenfolge.
   Widget _termine(Package p) {
     final warn = p.zeitfolge();
-    final list = p.termine.toList()..sort((a, b) => a.date!.compareTo(b.date!));
+    // Termine ohne Datum (zum Beispiel „nach Vereinbarung“) stehen am Ende.
+    final list = p.termine.toList()
+      ..sort((a, b) => a.date == null
+          ? (b.date == null ? 0 : 1)
+          : b.date == null
+              ? -1
+              : a.date!.compareTo(b.date!));
     return GlassPanel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(p.fromPc ? 'Vom PC: ${p.name}' : p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
