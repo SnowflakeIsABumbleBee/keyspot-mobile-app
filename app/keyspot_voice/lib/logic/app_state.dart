@@ -195,6 +195,7 @@ class AppState extends ChangeNotifier {
       industry: r.industry,
       region: r.region,
       answer: r.answer,
+      tenderIds: r.tenderIds,
       hasPending: pending != null,
       hasCards: cards != null,
     );

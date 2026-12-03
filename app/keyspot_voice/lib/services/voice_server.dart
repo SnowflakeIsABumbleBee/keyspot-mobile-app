@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../data/demo_data.dart';
 
 /// Antwort des lokalen Sprachservers (Whisper und Gemma auf dem PC).
 class ServerReply {
@@ -18,6 +19,7 @@ class ServerReply {
     this.wake = false,
     this.zeroShare = 0,
     this.peakDb = 0,
+    this.tenderIds = const [],
   });
 
   factory ServerReply.fromJson(Map<String, dynamic> j) => ServerReply(
@@ -30,7 +32,11 @@ class ServerReply {
         wake: j['wake'] == true,
         zeroShare: ((j['audio'] as Map?)?['zero_share'] as num?)?.toDouble() ?? 0,
         peakDb: ((j['audio'] as Map?)?['peak_db'] as num?)?.toDouble() ?? 0,
+        tenderIds: [for (final x in (j['tender_ids'] as List? ?? const [])) '$x'],
       );
+
+  /// Ausschreibungen, die der Assistent zur Frage passend fand.
+  final List<String> tenderIds;
 
   /// Anteil digitaler Stille in der Aufnahme (Mikrofon Aussetzer), 0 bis 1.
   final double zeroShare;
@@ -78,6 +84,7 @@ class VoiceServer {
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/voice'))
       ..fields['hasPending'] = '$hasPending'
       ..fields['hasCards'] = '$hasCards'
+      ..fields['context'] = jsonEncode(botContext())
       ..files.add(await http.MultipartFile.fromPath('audio', wav.path, filename: 'aufnahme.wav'));
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
     if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');
@@ -90,6 +97,7 @@ class VoiceServer {
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/wake'))
       ..fields['hasPending'] = '$hasPending'
       ..fields['hasCards'] = '$hasCards'
+      ..fields['context'] = jsonEncode(botContext())
       ..files.add(await http.MultipartFile.fromPath('audio', wav.path, filename: 'abschnitt.wav'));
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
     if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');
@@ -102,7 +110,7 @@ class VoiceServer {
         .post(
           Uri.parse('$baseUrl/intent'),
           headers: {'Content-Type': 'application/json; charset=utf-8'},
-          body: jsonEncode({'text': text, 'hasPending': hasPending, 'hasCards': hasCards}),
+          body: jsonEncode({'text': text, 'hasPending': hasPending, 'hasCards': hasCards, 'context': botContext()}),
         )
         .timeout(const Duration(seconds: 60));
     if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');

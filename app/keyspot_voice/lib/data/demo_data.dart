@@ -36,6 +36,7 @@ class Tender {
     required this.score,
     required this.why,
     required this.source,
+    this.region = '',
   });
 
   final String id;
@@ -48,6 +49,9 @@ class Tender {
   final int score;
   final String why;
   final String source;
+
+  /// Bundesland, erfunden passend zum Auftraggeber.
+  final String region;
 }
 
 class Person {
@@ -111,6 +115,7 @@ const tenders = <Tender>[
     score: 86,
     why: 'Passt zu euren gasisolierten Schaltanlagen, Region Nord, 2 Lose.',
     source: 'VB S. 2',
+    region: 'Niedersachsen',
   ),
   Tender(
     id: 't2',
@@ -123,6 +128,7 @@ const tenders = <Tender>[
     score: 72,
     why: 'Wartung passt, aber Bereitschaft rund um die Uhr gefordert.',
     source: 'LV S. 4',
+    region: 'Sachsen',
   ),
   Tender(
     id: 't3',
@@ -135,6 +141,7 @@ const tenders = <Tender>[
     score: 58,
     why: 'Nur Teil Elektrotechnik passt, Bauleistung überwiegt.',
     source: 'ITT S. 1',
+    region: 'Niedersachsen',
   ),
 ];
 
@@ -154,35 +161,77 @@ const industryNames = <String, String>{
 const industryTenders = <String, List<Tender>>{
   'elektro': tenders,
   'bau': [
-    Tender(id: 'b1', title: 'Neubau Grundschule am Lindenpark, Rohbau', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '19.01.2027', daysLeft: 47, value: 'ca. 6,8 Mio €', score: 84, why: 'Rohbau in eurer Größenordnung, 40 km entfernt.', source: 'LV S. 3'),
-    Tender(id: 'b2', title: 'Sanierung Kreisstraße K 17, 3,2 km Fahrbahn', buyer: 'Landkreis Hügelland', portal: 'Vergabe Bayern', deadline: '12.01.2027', daysLeft: 40, value: 'ca. 2,1 Mio €', score: 77, why: 'Straßenbau passt, Asphaltmischanlage in der Nähe nötig.', source: 'VB S. 1'),
-    Tender(id: 'b3', title: 'Ersatzneubau Brücke über die Aue, Tiefbau', buyer: 'Gemeinde Talbach', portal: 'TED EU', deadline: '05.02.2027', daysLeft: 64, value: 'ca. 3,4 Mio €', score: 63, why: 'Brückenbau nur mit Partner für Spannbeton.', source: 'ITT S. 2'),
+    Tender(id: 'b1', title: 'Neubau Grundschule am Lindenpark, Rohbau', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '19.01.2027', daysLeft: 47, value: 'ca. 6,8 Mio €', score: 84, why: 'Rohbau in eurer Größenordnung, 40 km entfernt.', source: 'LV S. 3', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'b2', title: 'Sanierung Kreisstraße K 17, 3,2 km Fahrbahn', buyer: 'Landkreis Hügelland', portal: 'Vergabe Bayern', deadline: '12.01.2027', daysLeft: 40, value: 'ca. 2,1 Mio €', score: 77, why: 'Straßenbau passt, Asphaltmischanlage in der Nähe nötig.', source: 'VB S. 1', region: 'Bayern'),
+    Tender(id: 'b3', title: 'Ersatzneubau Brücke über die Aue, Tiefbau', buyer: 'Gemeinde Talbach', portal: 'TED EU', deadline: '05.02.2027', daysLeft: 64, value: 'ca. 3,4 Mio €', score: 63, why: 'Brückenbau nur mit Partner für Spannbeton.', source: 'ITT S. 2', region: 'Hessen'),
   ],
   'energie': [
-    Tender(id: 'e1', title: 'Freiflächen Photovoltaik 12 MWp, EPC', buyer: 'Stadtwerke Sonnfeld', portal: 'TED EU', deadline: '28.01.2027', daysLeft: 56, value: 'ca. 8,5 Mio €', score: 81, why: 'EPC Erfahrung mit PV vorhanden, Netzanschluss inklusive.', source: 'VB S. 2'),
-    Tender(id: 'e2', title: 'Wartung Windpark Nordkamm, 14 Anlagen', buyer: 'Windpark Nordkamm GmbH', portal: 'DTVP', deadline: '17.12.2026', daysLeft: 14, value: 'ca. 0,9 Mio € pro Jahr', score: 66, why: 'Frist sehr knapp, Servicekräfte vor Ort fehlen.', source: 'LV S. 5'),
+    Tender(id: 'e1', title: 'Freiflächen Photovoltaik 12 MWp, EPC', buyer: 'Stadtwerke Sonnfeld', portal: 'TED EU', deadline: '28.01.2027', daysLeft: 56, value: 'ca. 8,5 Mio €', score: 81, why: 'EPC Erfahrung mit PV vorhanden, Netzanschluss inklusive.', source: 'VB S. 2', region: 'Thüringen'),
+    Tender(id: 'e2', title: 'Wartung Windpark Nordkamm, 14 Anlagen', buyer: 'Windpark Nordkamm GmbH', portal: 'DTVP', deadline: '17.12.2026', daysLeft: 14, value: 'ca. 0,9 Mio € pro Jahr', score: 66, why: 'Frist sehr knapp, Servicekräfte vor Ort fehlen.', source: 'LV S. 5', region: 'Schleswig-Holstein'),
   ],
   'it': [
-    Tender(id: 'i1', title: 'Digitalisierung Bauaktenarchiv, Scan und DMS', buyer: 'Stadt Neuwalde', portal: 'eVergabe', deadline: '21.01.2027', daysLeft: 49, value: 'ca. 750.000 €', score: 79, why: 'DMS Einführung passt, Scanleistung über Partner.', source: 'LV S. 2'),
-    Tender(id: 'i2', title: 'Rahmenvertrag IT Support für 24 Schulen', buyer: 'Landkreis Hügelland', portal: 'DTVP', deadline: '09.01.2027', daysLeft: 37, value: 'ca. 1,2 Mio € pro Jahr', score: 71, why: 'Support passt, Reaktionszeit 4 Stunden gefordert.', source: 'VB S. 3'),
+    Tender(id: 'i1', title: 'Digitalisierung Bauaktenarchiv, Scan und DMS', buyer: 'Stadt Neuwalde', portal: 'eVergabe', deadline: '21.01.2027', daysLeft: 49, value: 'ca. 750.000 €', score: 79, why: 'DMS Einführung passt, Scanleistung über Partner.', source: 'LV S. 2', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'i2', title: 'Rahmenvertrag IT Support für 24 Schulen', buyer: 'Landkreis Hügelland', portal: 'DTVP', deadline: '09.01.2027', daysLeft: 37, value: 'ca. 1,2 Mio € pro Jahr', score: 71, why: 'Support passt, Reaktionszeit 4 Stunden gefordert.', source: 'VB S. 3', region: 'Bayern'),
   ],
   'gesundheit': [
-    Tender(id: 'g1', title: 'Medizintechnik Wartung, Klinikum Westtal', buyer: 'Klinikum Westtal gGmbH', portal: 'TED EU', deadline: '26.01.2027', daysLeft: 54, value: 'ca. 2,3 Mio €', score: 74, why: 'Wartung bildgebender Geräte, Herstellerzulassung nötig.', source: 'LV S. 6'),
-    Tender(id: 'g2', title: 'Neubau Pflegeheim, Technische Gebäudeausrüstung', buyer: 'Sozialwerk Auental', portal: 'DTVP', deadline: '14.01.2027', daysLeft: 42, value: 'ca. 3,0 Mio €', score: 69, why: 'TGA passt, Lüftungsanteil hoch.', source: 'ITT S. 1'),
+    Tender(id: 'g1', title: 'Medizintechnik Wartung, Klinikum Westtal', buyer: 'Klinikum Westtal gGmbH', portal: 'TED EU', deadline: '26.01.2027', daysLeft: 54, value: 'ca. 2,3 Mio €', score: 74, why: 'Wartung bildgebender Geräte, Herstellerzulassung nötig.', source: 'LV S. 6', region: 'Rheinland-Pfalz'),
+    Tender(id: 'g2', title: 'Neubau Pflegeheim, Technische Gebäudeausrüstung', buyer: 'Sozialwerk Auental', portal: 'DTVP', deadline: '14.01.2027', daysLeft: 42, value: 'ca. 3,0 Mio €', score: 69, why: 'TGA passt, Lüftungsanteil hoch.', source: 'ITT S. 1', region: 'Baden-Württemberg'),
   ],
   'verkehr': [
-    Tender(id: 'v1', title: 'Barrierefreier Ausbau Haltestellen, 18 Stück', buyer: 'Verkehrsverbund Mittelland', portal: 'Vergabe Bayern', deadline: '20.01.2027', daysLeft: 48, value: 'ca. 1,6 Mio €', score: 76, why: 'Kleine Baulose, gut planbar.', source: 'LV S. 2'),
-    Tender(id: 'v2', title: 'Signaltechnik Bahnübergänge, 6 Anlagen', buyer: 'Regionalbahn Ost', portal: 'TED EU', deadline: '02.02.2027', daysLeft: 61, value: 'ca. 4,7 Mio €', score: 62, why: 'Zulassung für Eisenbahnsignaltechnik fehlt noch.', source: 'VB S. 4'),
+    Tender(id: 'v1', title: 'Barrierefreier Ausbau Haltestellen, 18 Stück', buyer: 'Verkehrsverbund Mittelland', portal: 'Vergabe Bayern', deadline: '20.01.2027', daysLeft: 48, value: 'ca. 1,6 Mio €', score: 76, why: 'Kleine Baulose, gut planbar.', source: 'LV S. 2', region: 'Bayern'),
+    Tender(id: 'v2', title: 'Signaltechnik Bahnübergänge, 6 Anlagen', buyer: 'Regionalbahn Ost', portal: 'TED EU', deadline: '02.02.2027', daysLeft: 61, value: 'ca. 4,7 Mio €', score: 62, why: 'Zulassung für Eisenbahnsignaltechnik fehlt noch.', source: 'VB S. 4', region: 'Brandenburg'),
   ],
   'facility': [
-    Tender(id: 'f1', title: 'Gebäudereinigung Rathaus und 9 Außenstellen', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '16.12.2026', daysLeft: 13, value: 'ca. 420.000 € pro Jahr', score: 73, why: 'Reinigung passt, Frist sehr kurz.', source: 'LV S. 1'),
-    Tender(id: 'f2', title: 'Hausmeisterdienste Schulzentrum Süd', buyer: 'Landkreis Hügelland', portal: 'eVergabe', deadline: '11.01.2027', daysLeft: 39, value: 'ca. 280.000 € pro Jahr', score: 70, why: 'Personal vor Ort vorhanden.', source: 'VB S. 2'),
+    Tender(id: 'f1', title: 'Gebäudereinigung Rathaus und 9 Außenstellen', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '16.12.2026', daysLeft: 13, value: 'ca. 420.000 € pro Jahr', score: 73, why: 'Reinigung passt, Frist sehr kurz.', source: 'LV S. 1', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'f2', title: 'Hausmeisterdienste Schulzentrum Süd', buyer: 'Landkreis Hügelland', portal: 'eVergabe', deadline: '11.01.2027', daysLeft: 39, value: 'ca. 280.000 € pro Jahr', score: 70, why: 'Personal vor Ort vorhanden.', source: 'VB S. 2', region: 'Bayern'),
   ],
 };
+
+/// Branche einer Ausschreibung.
+String industryOf(Tender t) =>
+    industryTenders.entries.firstWhere((e) => e.value.any((x) => x.id == t.id)).key;
+
+/// Alle erfundenen Ausschreibungen über alle Branchen.
+List<Tender> get allTenders => [for (final l in industryTenders.values) ...l];
+
+Tender? tenderById(String id) {
+  for (final t in allTenders) {
+    if (t.id == id) return t;
+  }
+  return null;
+}
+
+/// Was der keyspot Assistent über die Daten wissen darf, damit er Fragen
+/// wie „Welche Ausschreibungen laufen bis Mitte Januar ab?“ beantworten kann.
+Map<String, Object> botContext() => {
+      'heute': '03.12.2026',
+      'ausschreibungen': [
+        for (final t in allTenders)
+          {
+            'id': t.id,
+            'titel': t.title,
+            'branche': industryNames[industryOf(t)] ?? '',
+            'region': t.region,
+            'auftraggeber': t.buyer,
+            'plattform': t.portal,
+            'frist': t.deadline,
+            'tage_bis_frist': t.daysLeft,
+            'wert': t.value,
+            'passung': t.score,
+            'warum': t.why,
+          },
+      ],
+      'naechstes_meeting': [for (final c in briefingCards) c.spoken],
+      'vertrag_nordheide': [for (final c in penaltyCards) c.spoken],
+      'eure_grenzen': 'Vertragsstrafe höchstens 5 % Deckel, Haftung nur begrenzt, Zahlungsziel höchstens 30 Tage.',
+    };
 
 /// Typische Sätze, die man der App sagen kann.
 const exampleCommands = <String>[
   'Hol mir neue Ausschreibungen für die Bauindustrie',
+  'Welche Ausschreibungen laufen bis Mitte Januar ab?',
+  'Was gibt es auf DTVP?',
+  'Was sind die Knackpunkte für mein Meeting morgen?',
   'Gibt es was Neues im Straßenbau in Bayern?',
   'Zeig mir IT Ausschreibungen',
   'Welche Fristen laufen bald ab?',

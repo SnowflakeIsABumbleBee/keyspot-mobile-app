@@ -184,18 +184,40 @@ Reply fromServer({
   String? industry,
   String? region,
   String answer = '',
+  List<String> tenderIds = const [],
   bool hasPending = false,
   bool hasCards = false,
 }) {
+  final answerCard = answer.isEmpty
+      ? null
+      : InfoCard(kicker: 'keyspot Antwort', big: answer, source: 'keyspot Assistent');
   switch (intent) {
     case 'tenders':
-      return CardsReply(industry == null ? tenderCards() : industryCards(industry, region: region), 'tenders');
     case 'deadlines':
-      return CardsReply(deadlineCards(), 'deadlines');
+      final picked = [for (final id in tenderIds) ?tenderById(id)];
+      if (picked.isNotEmpty) {
+        return CardsReply([
+          ?answerCard,
+          for (final x in picked)
+            InfoCard(
+              kicker: 'Frist ${x.deadline} · noch ${x.daysLeft} Tage · ${x.portal}',
+              big: x.title,
+              small: '${x.region}, ${x.value}. Passung ${x.score} von 100. ${x.why}',
+              source: x.source,
+              tone: x.daysLeft < 21 ? Tone.warn : Tone.normal,
+            ),
+        ], intent);
+      }
+      if (intent == 'deadlines') return CardsReply(deadlineCards(), 'deadlines');
+      if (answerCard != null && tenderIds.isEmpty && industry == null && region == null) {
+        // Gezielte Frage ohne Treffer: ehrlich sagen statt alles zu zeigen.
+        return CardsReply([answerCard], 'tenders');
+      }
+      return CardsReply(industry == null ? tenderCards() : industryCards(industry, region: region), 'tenders');
     case 'briefing':
-      return const CardsReply(briefingCards, 'brief');
+      return CardsReply([?answerCard, ...briefingCards], 'brief');
     case 'penalty':
-      return const CardsReply(penaltyCards, 'penalty');
+      return CardsReply([?answerCard, ...penaltyCards], 'penalty');
     case 'distribute':
       return PlanReply(buildPlan(normalize(text)));
     case 'confirm':

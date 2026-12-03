@@ -92,9 +92,25 @@ it = IT, Software, Digitalisierung. gesundheit = Kliniken, Medizintechnik, Pfleg
 verkehr = Verkehr, Bahn, OePNV, Bruecken. facility = Gebaeudereinigung, Hausmeister, Facility Management.
 
 region: Bundesland, Stadt oder Region falls genannt, sonst null.
-answer: ein kurzer, freundlicher deutscher Satz zum Vorlesen (hoechstens 20 Woerter),
-ohne Zahlen zu erfinden und ohne Rueckfrage. Sprich den Nutzer mit du an.
-Bei tenders zum Beispiel: "Hier sind die neuen Ausschreibungen fuer den Bau."
+Filter, nur bei tenders und deadlines, sonst null. Heute ist der 03.12.2026.
+WICHTIG: Setze nur Filter, die im Satz ausdruecklich vorkommen. Alles andere ist null.
+Beispiel "Zeig mir die mit der besten Passung": nur sortierung passung und anzahl 1, sonst alles null.
+frist_bis: letztes erlaubtes Fristdatum als TT.MM.JJJJ, wenn ein Zeitraum oder eine Deadline genannt ist.
+  "bis Mitte Januar" = 15.01.2027, "diesen Monat" oder "noch im Dezember" = 31.12.2026,
+  "naechste Woche" oder "in den naechsten 7 Tagen" = 10.12.2026, "bis Ende Januar" = 31.01.2027,
+  "in den naechsten zwei Wochen" = 17.12.2026. Bei "was laeuft bald ab" ohne Datum = 31.12.2026.
+frist_ab: fruehestes Fristdatum, nur wenn ausdruecklich gesagt (zum Beispiel "ab Februar" = 01.02.2027).
+plattform: genau wie genannt, zum Beispiel "DTVP", "TED EU", "eVergabe", "Vergabe Bayern".
+min_passung: Zahl 0 bis 100, nur wenn nach guter oder bester Passung gefragt (gut = 75).
+sortierung: "frist" oder "passung". anzahl: wie viele hoechstens, wenn genannt ("die beste" = 1, "top drei" = 3).
+
+answer: eine kurze deutsche Antwort zum Vorlesen (hoechstens 40 Woerter), du Form, ohne Rueckfrage. Sprich die Nutzerin immer mit du an (du, dein, deine, eure), nie mit Sie oder Ihr.
+Nutze NUR Zahlen und Namen aus den mitgeschickten Daten, erfinde nichts.
+Bei tenders und deadlines reicht ein kurzer Satz, die App ergaenzt Zahlen und Treffer selbst.
+Bei briefing: die drei wichtigsten Knackpunkte fuer das Meeting nennen. Das Risiko Vertragsstrafe
+0,3 % pro Tag mit Deckel 10 % liegt ueber eurer Grenze von 5 % und gehoert immer dazu.
+Bei penalty: Wert nennen, mit euren Grenzen vergleichen und klar sagen, ob es passt.
+Passt nichts zur Frage, sag das ehrlich.
 Bei help nenne zwei oder drei Beispiele, was man sagen kann.
 """
 
@@ -105,8 +121,15 @@ SCHEMA = {
         "industry": {"type": ["string", "null"], "enum": INDUSTRIES + [None]},
         "region": {"type": ["string", "null"]},
         "answer": {"type": "string"},
+        "frist_bis": {"type": ["string", "null"]},
+        "frist_ab": {"type": ["string", "null"]},
+        "plattform": {"type": ["string", "null"]},
+        "min_passung": {"type": ["integer", "null"]},
+        "sortierung": {"type": ["string", "null"], "enum": ["frist", "passung", None]},
+        "anzahl": {"type": ["integer", "null"]},
     },
-    "required": ["intent", "industry", "region", "answer"],
+    "required": ["intent", "industry", "region", "frist_bis", "frist_ab", "plattform",
+                 "min_passung", "sortierung", "anzahl", "answer"],
 }
 
 app = FastAPI(title="keyspot Voice Server")
@@ -172,8 +195,10 @@ def transcribe(path: Path) -> str:
     return " ".join(s.text.strip() for s in segments).strip()
 
 
-def understand(text: str, has_pending: bool = False, has_cards: bool = False) -> dict:
+def understand(text: str, has_pending: bool = False, has_cards: bool = False, data_ctx=None) -> dict:
     context = []
+    if data_ctx:
+        context.append("Daten der App (erfunden, Stand heute): " + json.dumps(data_ctx, ensure_ascii=False))
     if has_pending:
         context.append("Die App hat gerade gefragt, ob ein Verteilplan gesendet werden soll.")
     if has_cards:
@@ -208,10 +233,140 @@ def understand(text: str, has_pending: bool = False, has_cards: bool = False) ->
     if data.get("industry") not in INDUSTRIES:
         data["industry"] = None
     data.setdefault("region", None)
+    for k in ("region", "plattform", "frist_bis", "frist_ab", "industry"):
+        if str(data.get(k)).strip().lower() in ("null", "none", "", "keine"):
+            data[k] = None
+    data["tender_ids"] = []
+    if data_ctx and data["intent"] in ("tenders", "deadlines"):
+        ground_filters(data, text, data_ctx)
+        apply_filters(data, data_ctx)
+    if data_ctx and data["intent"] == "briefing" and "vertragsstrafe" not in str(data.get("answer", "")).lower():
+        data["answer"] = (str(data.get("answer", "")).rstrip() + " Wichtig ist auch die Vertragsstrafe: "
+                          "0,3 Prozent pro Werktag, Deckel 10 Prozent, das liegt über eurer Grenze von 5 Prozent.").strip()
     data.setdefault("answer", "")
     data["ms"] = int((time.time() - t0) * 1000)
     log.info("Gemma %s -> %s", text, data)
     return data
+
+
+INDUSTRY_NAMES = {
+    "elektro": "Elektrotechnik", "bau": "Bauindustrie", "energie": "Energie",
+    "it": "IT und Digitalisierung", "gesundheit": "Gesundheitswesen",
+    "verkehr": "Verkehr und Infrastruktur", "facility": "Facility Management",
+}
+
+
+def _date(s):
+    try:
+        return dt.datetime.strptime(str(s).strip(), "%d.%m.%Y").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+
+
+INDUSTRY_WORDS = {
+    "elektro": ("elektro", "strom", "schaltanlage", "umspann", "mittelspannung"),
+    "bau": ("bau", "strasse", "straße", "bruecke", "brücke", "sanierung", "tiefbau", "hochbau"),
+    "energie": ("energie", "wind", "solar", "photovoltaik", "netz"),
+    "it": (" it ", " it-", "software", "digital", "rechenzentrum", "cloud"),
+    "gesundheit": ("gesundheit", "klinik", "krankenhaus", "medizin", "pflege"),
+    "verkehr": ("verkehr", "bahn", "bus", "schiene", "oepnv", "öpnv"),
+    "facility": ("facility", "reinigung", "hausmeister", "gebaeude", "gebäude"),
+}
+DATE_CUES = ("bis", "ab ", "frist", "deadline", "monat", "woche", "jahr", "januar", "februar",
+             "maerz", "märz", "april", "dezember", "november", "mitte", "ende", "anfang",
+             "heute", "morgen", "tage", "ablauf", "laufen", "datum", "weihnacht", "silvester")
+
+
+def ground_filters(data: dict, text: str, ctx: dict) -> None:
+    """Behaelt nur Filter, die im Satz wirklich vorkommen. Gemma erfindet sonst
+    gern eine Branche oder Region dazu."""
+    low = " " + text.lower() + " "
+    flat = _norm(text)
+    ind = data.get("industry")
+    if ind and not any(w in low for w in INDUSTRY_WORDS.get(ind, ())):
+        data["industry"] = None
+    if data.get("region") and _norm(data["region"]) not in flat:
+        data["region"] = None
+    plats = {t.get("plattform", "") for t in ctx.get("ausschreibungen", [])}
+    hit = next((p for p in plats if p and (_norm(p) in flat or _norm(p.split()[0]) in flat)), None)
+    data["plattform"] = hit
+    if not any(c in low for c in DATE_CUES) and not re.search(r"\d{1,2}\.\s*\d{1,2}", low):
+        data["frist_bis"] = data["frist_ab"] = None
+    if re.search(r"(diese[nm]?|im|laufende[nm]?) monat", low):
+        today = _date(ctx.get("heute")) or dt.date.today()
+        nxt = (today.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+        data["frist_bis"] = (nxt - dt.timedelta(days=1)).strftime("%d.%m.%Y")
+        data["frist_ab"] = None
+    if data.get("min_passung") and not ("passung" in low and re.search(r"\d", low)):
+        data["min_passung"] = None
+    if re.search(r"beste[nr]?", low) and "passung" in low:
+        data["sortierung"] = "passung"
+        if not re.search(r"\d", low):
+            data["anzahl"] = data.get("anzahl") or 1
+
+
+def apply_filters(data: dict, ctx: dict) -> None:
+    """Filtert die Ausschreibungen der App exakt nach den Angaben von Gemma
+    und schreibt eine Antwort mit echten Zahlen. Gemma rechnet nicht selbst."""
+    items = list(ctx.get("ausschreibungen", []))
+    used = []
+    bis, ab = _date(data.get("frist_bis")), _date(data.get("frist_ab"))
+    if bis:
+        items = [t for t in items if (_date(t.get("frist")) or bis) <= bis]
+        used.append(f"mit Frist bis {bis:%d.%m.%Y}")
+    if ab:
+        items = [t for t in items if (_date(t.get("frist")) or ab) >= ab]
+        used.append(f"mit Frist ab {ab:%d.%m.%Y}")
+    if data.get("industry"):
+        name = INDUSTRY_NAMES.get(data["industry"], "")
+        items = [t for t in items if t.get("branche") == name]
+        used.append(f"aus {name}")
+    if data.get("region"):
+        r = _norm(data["region"])
+        items = [t for t in items if r and (r in _norm(t.get("region")) or _norm(t.get("region")) in r)]
+        used.append(f"in {data['region']}")
+    if data.get("plattform"):
+        p = _norm(data["plattform"])
+        items = [t for t in items if p and (p in _norm(t.get("plattform")) or _norm(t.get("plattform")) in p)]
+        used.append(f"auf {data['plattform']}")
+    if data.get("min_passung"):
+        items = [t for t in items if t.get("passung", 0) >= data["min_passung"]]
+        used.append(f"mit Passung ab {data['min_passung']}")
+    if data.get("sortierung") == "passung":
+        items.sort(key=lambda t: -t.get("passung", 0))
+    else:
+        items.sort(key=lambda t: _date(t.get("frist")) or dt.date.max)
+    total = len(items)
+    if data.get("anzahl"):
+        items = items[: max(1, int(data["anzahl"]))]
+    if not used and not data.get("anzahl") and data["intent"] == "tenders":
+        # Allgemeine Frage ohne Filter: die App zeigt ihre Uebersicht.
+        return
+    data["tender_ids"] = [t["id"] for t in items]
+    filt = " ".join(used)
+    if not used and data.get("sortierung") == "passung" and items:
+        best = items[0]
+        data["answer"] = (f"Die beste Passung hat {best['titel']} mit {best.get('passung')} Prozent, "
+                          f"Frist {best['frist']}, {best['plattform']}.")
+        if len(items) > 1:
+            data["answer"] += f" Danach kommt {items[1]['titel']} mit {items[1].get('passung')} Prozent."
+        return
+    if total == 0:
+        data["answer"] = f"Ich habe keine Ausschreibung {filt} gefunden.".replace("  ", " ")
+        return
+    first = items[0]
+    lead = "Die beste" if data.get("sortierung") == "passung" else "Die naechste Frist hat" if data["intent"] == "deadlines" or bis else "Ganz oben steht"
+    lead = lead.replace("naechste", "nächste")
+    word = "Ausschreibung" if total == 1 else "Ausschreibungen"
+    shown = f", ich zeige dir die {len(items)} wichtigsten" if len(items) < total else ""
+    data["answer"] = (
+        f"Ich habe {total} {word} {filt} gefunden{shown}. "
+        f"{lead}: {first['titel']}, Frist {first['frist']}, {first['plattform']}."
+    ).replace("  ", " ").replace(" gefunden", " gefunden").replace("Ich habe 1 Ausschreibung", "Ich habe eine Ausschreibung")
 
 
 @app.get("/health")
@@ -237,9 +392,16 @@ def intent(payload: dict):
     text = str(payload.get("text", "")).strip()
     if not text:
         return {"intent": "unknown", "industry": None, "region": None, "answer": "", "text": ""}
-    data = understand(text, bool(payload.get("hasPending")), bool(payload.get("hasCards")))
+    data = understand(text, bool(payload.get("hasPending")), bool(payload.get("hasCards")), payload.get("context"))
     data["text"] = text
     return data
+
+
+def _ctx(raw: str):
+    try:
+        return json.loads(raw) if raw else None
+    except json.JSONDecodeError:
+        return None
 
 
 # "keyspot" in allen Schreibweisen, die Whisper daraus macht.
@@ -264,6 +426,7 @@ def wake(
     audio: UploadFile = File(...),
     hasPending: str = Form("false"),
     hasCards: str = Form("false"),
+    context: str = Form(""),
 ):
     tmp = Path(os.environ.get("TEMP", ".")) / f"keyspot_wake_{time.time_ns()}.wav"
     data = audio.file.read()
@@ -283,7 +446,7 @@ def wake(
     if not rest:
         result = {"wake": True, "intent": "unknown", "industry": None, "region": None, "answer": "", "text": ""}
     else:
-        result = understand(rest, hasPending == "true", hasCards == "true")
+        result = understand(rest, hasPending == "true", hasCards == "true", _ctx(context))
         result.update(wake=True, text=rest)
     result["file"] = f"{stamp}_weckwort.wav"
     (RECORDINGS / f"{stamp}_weckwort.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -295,6 +458,7 @@ def voice(
     audio: UploadFile = File(...),
     hasPending: str = Form("false"),
     hasCards: str = Form("false"),
+    context: str = Form(""),
 ):
     RECORDINGS.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -307,7 +471,7 @@ def voice(
     if not text:
         result = {"intent": "unknown", "industry": None, "region": None, "answer": "", "text": ""}
     else:
-        result = understand(text, hasPending == "true", hasCards == "true")
+        result = understand(text, hasPending == "true", hasCards == "true", _ctx(context))
         result["text"] = text
     result["stt_ms"] = stt_ms
     result["audio"] = dict(LAST_AUDIO)
