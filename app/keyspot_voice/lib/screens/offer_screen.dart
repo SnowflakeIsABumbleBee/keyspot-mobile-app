@@ -465,11 +465,15 @@ class OfferScreen extends StatelessWidget {
             ]),
         ]),
         const SizedBox(height: 14),
-        Row(children: [
-          DonutChart(parts: parts, center: pct(c.marginPct), caption: 'Marge', size: 120),
-          const SizedBox(width: 12),
-          Expanded(child: WaterfallChart(steps: [for (final p in parts) (p.$1, p.$2)], totalLabel: 'Angebot', height: 140)),
-        ]),
+        Center(child: DonutChart(parts: parts, center: pct(c.marginPct), caption: 'Marge', size: 150)),
+        const SizedBox(height: 14),
+        const Text('VOM MATERIAL ZUM ANGEBOTSPREIS', style: kicker),
+        const SizedBox(height: 8),
+        WaterfallChart(
+          steps: [for (final p in parts) (p.$1 == 'Nachunternehmer' ? 'NU' : p.$1, p.$2)],
+          totalLabel: 'Angebot',
+          height: 150,
+        ),
         const SizedBox(height: 10),
         Row(children: [
           const Text('Marge', style: TextStyle(color: Ks.soft)),

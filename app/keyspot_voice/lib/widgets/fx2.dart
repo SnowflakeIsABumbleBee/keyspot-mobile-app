@@ -154,6 +154,7 @@ class Odometer extends StatelessWidget {
   Widget build(BuildContext context) {
     final digits = '$value'.split('');
     final h = (style.fontSize ?? 40) * 1.2;
+    final st = style.copyWith(height: 1.2);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (final (i, d) in digits.indexed)
         TweenAnimationBuilder<double>(
@@ -163,9 +164,13 @@ class Odometer extends StatelessWidget {
           builder: (context, v, _) => SizedBox(
             height: h,
             child: ClipRect(
-              child: Transform.translate(
-                offset: Offset(0, -(v % 10) * h),
-                child: Column(children: [for (var n = 0; n < 11; n++) SizedBox(height: h, child: Text('${n % 10}', style: style))]),
+              child: OverflowBox(
+                maxHeight: double.infinity,
+                alignment: Alignment.topCenter,
+                child: Transform.translate(
+                  offset: Offset(0, -(v % 10) * h),
+                  child: Column(children: [for (var n = 0; n < 11; n++) SizedBox(height: h, child: Text('${n % 10}', style: st))]),
+                ),
               ),
             ),
           ),
