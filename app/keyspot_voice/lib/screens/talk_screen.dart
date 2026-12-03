@@ -60,7 +60,7 @@ class _TalkScreenState extends State<TalkScreen> {
         : s.listening
         ? 'Ich höre zu …'
         : s.server.available
-        ? 'Tippen oder „keyspot“ sagen'
+        ? 'Tippen oder „keyspot“ sagen. Im Gespräch: „danke“ schließt ab, „tschüss“ beendet.'
         : s.voice.sttAvailable
         ? 'Tippen, sprechen, nochmal tippen'
         : 'Tippen spielt einen Beispielsatz ab';
@@ -116,22 +116,37 @@ class _TalkScreenState extends State<TalkScreen> {
     final s = widget.state;
     final online = s.server.available;
     return Row(children: [
-      _pill(
-        icon: Icons.circle,
-        iconColor: online ? Ks.lime : Ks.warn,
-        iconSize: 9,
-        label: online ? 'Lokal verbunden' : 'Ohne Server',
-      ),
-      const SizedBox(width: 8),
-      if (online)
-        _pill(
-          icon: s.wakeWord ? Icons.hearing_rounded : Icons.hearing_disabled_rounded,
-          iconColor: s.wakeWord ? Ks.navy : Ks.soft,
-          label: s.wakeWord ? 'Hört auf „keyspot“' : 'Weckwort aus',
-          selected: s.wakeWord,
-          onTap: () => s.setWakeWord(!s.wakeWord),
+      Expanded(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            _pill(
+              icon: Icons.circle,
+              iconColor: online ? Ks.lime : Ks.warn,
+              iconSize: 9,
+              label: online ? 'Lokal' : 'Ohne Server',
+            ),
+            if (online) ...[
+              const SizedBox(width: 8),
+              _pill(
+                icon: s.conversation ? Icons.forum_rounded : Icons.forum_outlined,
+                iconColor: s.conversation ? Ks.navy : Ks.soft,
+                label: s.conversation ? 'Gespräch läuft' : 'Gespräch',
+                selected: s.conversation,
+                onTap: () => s.conversation ? s.endConversation() : s.startConversation(),
+              ),
+              const SizedBox(width: 8),
+              _pill(
+                icon: s.wakeWord ? Icons.hearing_rounded : Icons.hearing_disabled_rounded,
+                iconColor: s.wakeWord ? Ks.navy : Ks.soft,
+                label: s.wakeWord ? 'Weckwort an' : 'Weckwort aus',
+                selected: s.wakeWord,
+                onTap: () => s.setWakeWord(!s.wakeWord),
+              ),
+            ],
+          ]),
         ),
-      const Spacer(),
+      ),
       if (online)
         IconButton(
           tooltip: 'Was passiert mit meinen Aufnahmen?',
@@ -181,7 +196,8 @@ class _TalkScreenState extends State<TalkScreen> {
           Text(
             'Alles bleibt auf deinem eigenen PC. Spracherkennung und Gemma laufen dort lokal. '
             'Mit Weckwort hört das Mikrofon dauerhaft mit. Abschnitte ohne „keyspot“ werden sofort gelöscht, '
-            'nur Sätze mit Weckwort landen im Aufnahmeordner.',
+            'nur Sätze mit Weckwort landen im Aufnahmeordner. Im Gesprächsmodus wird jeder Abschnitt '
+            'gespeichert, bis du „tschüss“ sagst oder auf die Kugel tippst.',
             style: TextStyle(color: Ks.soft, fontSize: 15, height: 1.4),
           ),
         ]),

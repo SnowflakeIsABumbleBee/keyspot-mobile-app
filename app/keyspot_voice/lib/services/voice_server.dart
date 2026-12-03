@@ -105,6 +105,16 @@ class VoiceServer {
     return j['wake'] == true ? ServerReply.fromJson(j) : const ServerReply(text: '', intent: 'none');
   }
 
+  /// Gesprächsmodus: nur der erkannte Text eines Abschnitts.
+  Future<String> transcribe(File wav) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/transcribe'))
+      ..files.add(await http.MultipartFile.fromPath('audio', wav.path, filename: 'gespraech.wav'));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');
+    final j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return (j['text'] ?? '') as String;
+  }
+
   Future<ServerReply> understand(String text, {bool hasPending = false, bool hasCards = false}) async {
     final res = await http
         .post(

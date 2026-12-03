@@ -43,7 +43,7 @@ RECORDINGS = Path(os.environ.get("KEYSPOT_AUFNAHMEN", Path(__file__).resolve().p
 
 # Fachwoerter, damit Whisper sie richtig schreibt.
 WHISPER_PROMPT = (
-    "keyspot, Ausschreibung, Ausschreibungen, Vergabe, Vergabenummer, Los 1, Los 2, "
+    "keyspot, DTVP, TED, Vergabe Bayern, evergabe, Deadline, Ausschreibung, Ausschreibungen, Vergabe, Vergabenummer, Los 1, Los 2, "
     "Vertragsstrafe, Haftung, Nachtrag, Bieterfrage, Bieterrunde, Leistungsverzeichnis, "
     "Frist, Abgabefrist, Nordheide, Elbtal, Jonas Brandt, Kerstin Albers, Mira Özdemir, "
     "Tobias Lenz, Sven Kruse, QHSE, Kalkulation, Bauindustrie, Hochbau, Tiefbau, "
@@ -285,7 +285,8 @@ def ground_filters(data: dict, text: str, ctx: dict) -> None:
     """Behaelt nur Filter, die im Satz wirklich vorkommen. Gemma erfindet sonst
     gern eine Branche oder Region dazu."""
     low = " " + text.lower() + " "
-    flat = _norm(text)
+    # Whisper hoert DTVP manchmal als "die TVP" oder "D T V P".
+    flat = _norm(re.sub(r"\b(die|d)\W*t\W*v\W*p\b", "dtvp", text, flags=re.I))
     ind = data.get("industry")
     if ind and not any(w in low for w in INDUSTRY_WORDS.get(ind, ())):
         data["industry"] = None
@@ -303,7 +304,7 @@ def ground_filters(data: dict, text: str, ctx: dict) -> None:
         data["frist_ab"] = None
     if data.get("min_passung") and not ("passung" in low and re.search(r"\d", low)):
         data["min_passung"] = None
-    if re.search(r"beste[nr]?", low) and "passung" in low:
+    if re.search(r"\bbeste[nr]?\b", low) and "passung" in low:
         data["sortierung"] = "passung"
         if not re.search(r"\d", low):
             data["anzahl"] = data.get("anzahl") or 1
@@ -450,6 +451,22 @@ def wake(
         result.update(wake=True, text=rest)
     result["file"] = f"{stamp}_weckwort.wav"
     (RECORDINGS / f"{stamp}_weckwort.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return JSONResponse(result)
+
+
+@app.post("/transcribe")
+def transcribe_only(audio: UploadFile = File(...)):
+    """Gespraechsmodus: nur Spracherkennung fuer einen Abschnitt. Die App
+    entscheidet selbst, wann ein Auftrag fertig ist."""
+    RECORDINGS.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")[:-3]
+    wav = RECORDINGS / f"{stamp}_gespraech.wav"
+    wav.write_bytes(audio.file.read())
+    t0 = time.time()
+    text = transcribe(wav)
+    result = {"text": text, "ms": int((time.time() - t0) * 1000), "file": wav.name}
+    log.info("Gespraech: %s", text)
+    wav.with_suffix(".json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return JSONResponse(result)
 
 

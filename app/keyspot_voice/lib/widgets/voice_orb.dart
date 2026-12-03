@@ -42,6 +42,7 @@ class _VoiceOrbState extends State<VoiceOrb> with SingleTickerProviderStateMixin
     if (s.listening) return OrbMode.listening;
     if (s.thinking) return OrbMode.thinking;
     if (s.voice.speaking) return OrbMode.speaking;
+    if (s.conversation) return OrbMode.listening;
     return OrbMode.idle;
   }
 
@@ -67,7 +68,7 @@ class _VoiceOrbState extends State<VoiceOrb> with SingleTickerProviderStateMixin
     final size = widget.size;
     return Semantics(
       button: true,
-      label: widget.state.listening ? 'Fertig, Zuhören beenden' : 'Sprechen',
+      label: widget.state.conversation ? 'Gespräch beenden' : widget.state.listening ? 'Fertig, Zuhören beenden' : 'Sprechen',
       child: GestureDetector(
         onTap: widget.onPressed,
         behavior: HitTestBehavior.opaque,

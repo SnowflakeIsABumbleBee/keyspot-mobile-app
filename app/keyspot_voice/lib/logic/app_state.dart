@@ -9,6 +9,7 @@ import '../services/recorder.dart';
 import '../services/voice_server.dart';
 import '../services/voice_service.dart';
 import 'auth.dart';
+import 'conversation.dart';
 import 'intent.dart';
 
 class SentItem {
@@ -39,6 +40,12 @@ class AppState extends ChangeNotifier {
   /// Weckwort „keyspot“: das Mikrofon lauscht dauerhaft auf kurze Sätze.
   bool wakeWord = false;
   bool _wakeRunning = false;
+
+  /// Gesprächsmodus: Mikrofon bleibt an, Aufträge laufen Stück für Stück.
+  bool conversation = false;
+  String _convBuffer = '';
+  Future<void> _convChain = Future.value();
+  int _convToken = 0;
 
   /// Was gerade mit der Aufnahme passiert, sichtbar unter dem Knopf.
   String recordStatus = '';
@@ -263,12 +270,12 @@ class AppState extends ChangeNotifier {
     try {
       while (wakeWord && session != null) {
         // Nicht lauschen, solange die App selbst spricht oder schon zuhört.
-        if (listening || thinking || _recording || voice.speaking) {
+        if (conversation || listening || thinking || _recording || voice.speaking) {
           await Future<void>.delayed(const Duration(milliseconds: 400));
           continue;
         }
         await voice.micReady();
-        if (!wakeWord || listening || thinking || _recording || voice.speaking) continue;
+        if (!wakeWord || conversation || listening || thinking || _recording || voice.speaking) continue;
         File? part;
         final spokeBefore = voice.speakCount;
         try {
@@ -289,14 +296,12 @@ class AppState extends ChangeNotifier {
             // Nur „keyspot“ gesagt: kurz antworten und dann richtig zuhören.
             // Kein „Ja?“ vorlesen: direkt danach liefert das Mikrofon nur Stille.
             HapticFeedback.mediumImpact();
-            recordStatus = 'keyspot gehört. Ich höre zu.';
-            notifyListeners();
-            if (wakeWord && !listening) await _startRecording();
+            await startConversation();
           } else {
-            recordStatus = 'keyspot hat dich verstanden.';
             _applyServer(r);
-            // Dem Vorlesen Zeit geben anzufangen, bevor wieder gelauscht wird.
+            // Dem Vorlesen Zeit geben anzufangen, dann geht das Gespräch weiter.
             await Future<void>.delayed(const Duration(milliseconds: 800));
+            await startConversation();
           }
         } catch (_) {
           await server.check();
@@ -314,6 +319,129 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Startet den Gesprächsmodus: zuhören, Stück für Stück bearbeiten,
+  /// weiter zuhören, bis „tschüss“ oder „ich bin fertig“ kommt.
+  Future<void> startConversation() async {
+    if (conversation || session == null) return;
+    if (!server.available) await server.check();
+    if (!server.available) {
+      _toasts.add('Der Gesprächsmodus braucht den Sprachserver auf dem PC.');
+      return;
+    }
+    if (recorder.inSegment) await recorder.cancelSegment();
+    if (_recording || listening) return;
+    HapticFeedback.mediumImpact();
+    conversation = true;
+    _convBuffer = '';
+    heard = '';
+    recordStatus = 'Gespräch läuft. „Danke“ schließt einen Auftrag ab, „tschüss“ beendet.';
+    notifyListeners();
+    unawaited(_conversationLoop(++_convToken));
+  }
+
+  /// Beendet das Gespräch, auf Wunsch mit Verabschiedung.
+  Future<void> endConversation({bool sayBye = false}) async {
+    if (!conversation) return;
+    conversation = false;
+    _convToken++;
+    _convBuffer = '';
+    await recorder.cancelSegment();
+    recordStatus = sayBye ? 'Gespräch beendet. Bis später!' : 'Gespräch beendet.';
+    notifyListeners();
+    if (sayBye) {
+      HapticFeedback.lightImpact();
+      await voice.speak('Gern geschehen. Bis später!');
+    }
+  }
+
+  Future<void> _conversationLoop(int token) async {
+    bool alive() => conversation && token == _convToken && session != null;
+    while (alive()) {
+      // Während keyspot selbst vorliest, hört es nicht zu: sonst hört es sich selbst.
+      if (voice.speaking || _recording || listening) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        continue;
+      }
+      await voice.micReady(gap: const Duration(milliseconds: 900));
+      if (!alive() || voice.speaking) continue;
+      final spokeBefore = voice.speakCount;
+      File? part;
+      try {
+        part = await recorder.segment();
+      } catch (_) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        continue;
+      }
+      if (!alive() || voice.speakCount != spokeBefore || voice.speaking) {
+        _deleteQuietly(part);
+        continue;
+      }
+      if (part == null) {
+        // Länger still: einen angefangenen Auftrag trotzdem bearbeiten.
+        if (_convBuffer.isNotEmpty) _convChain = _convChain.then((_) => _convFlush(token));
+        continue;
+      }
+      final file = part;
+      // Nicht warten: während dieser Abschnitt erkannt und bearbeitet wird,
+      // nimmt die Schleife schon den nächsten auf.
+      _convChain = _convChain.then((_) => _convPiece(file, token));
+    }
+  }
+
+  Future<void> _convPiece(File f, int token) async {
+    try {
+      if (token != _convToken) return;
+      recordStatus = 'Ich höre weiter zu und arbeite schon daran …';
+      notifyListeners();
+      final text = await server.transcribe(f);
+      if (token != _convToken || isNoise(text)) return;
+      _convBuffer = '$_convBuffer $text'.trim();
+      heard = _convBuffer;
+      notifyListeners();
+      final turn = readPiece(_convBuffer);
+      if (turn.goodbye) {
+        _convBuffer = '';
+        if (turn.command.isNotEmpty) await _convRun(turn.command);
+        await endConversation(sayBye: true);
+        return;
+      }
+      // Fertig ist ein Auftrag mit Schlusswort oder wenn gerade niemand spricht.
+      if (turn.complete || !recorder.heardSpeech) {
+        _convBuffer = '';
+        if (turn.command.isEmpty) {
+          recordStatus = 'Gern. Ich höre weiter zu.';
+          notifyListeners();
+          return;
+        }
+        await _convRun(turn.command);
+      }
+    } catch (_) {
+      await server.check();
+      if (!server.available) {
+        await endConversation();
+        recordStatus = 'Gespräch beendet: Sprachserver auf dem PC nicht erreichbar.';
+        notifyListeners();
+      }
+    } finally {
+      _deleteQuietly(f);
+    }
+  }
+
+  Future<void> _convFlush(int token) async {
+    if (token != _convToken || _convBuffer.isEmpty) return;
+    final turn = readPiece(_convBuffer);
+    _convBuffer = '';
+    if (turn.command.isNotEmpty) await _convRun(turn.command);
+  }
+
+  Future<void> _convRun(String command) async {
+    await handle(command);
+    if (conversation) {
+      recordStatus = 'Gespräch läuft. Sag den nächsten Auftrag oder „tschüss“.';
+      notifyListeners();
+    }
+  }
+
   void _deleteQuietly(File? f) {
     try {
       if (f != null && f.existsSync()) f.deleteSync();
@@ -323,6 +451,8 @@ class AppState extends ChangeNotifier {
   /// Meldet ab und vergisst alles aus dieser Sitzung.
   Future<void> signOut() async {
     wakeWord = false;
+    conversation = false;
+    _convToken++;
     await recorder.cancelSegment();
     _simTimer?.cancel();
     if (listening && !simulated) await voice.stopListening();
@@ -362,6 +492,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> pressTalk() async {
     trainingMode = false;
+    if (conversation) {
+      await endConversation();
+      return;
+    }
     if (thinking) return;
     if (recorder.inSegment) await recorder.cancelSegment();
     if (_recording) {
