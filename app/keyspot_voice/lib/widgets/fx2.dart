@@ -154,7 +154,8 @@ class Odometer extends StatelessWidget {
   Widget build(BuildContext context) {
     final digits = '$value'.split('');
     final h = (style.fontSize ?? 40) * 1.2;
-    final st = style.copyWith(height: 1.2);
+    final st = style.copyWith(height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]);
+    final w = (style.fontSize ?? 40) * 0.62;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (final (i, d) in digits.indexed)
         TweenAnimationBuilder<double>(
@@ -163,13 +164,16 @@ class Odometer extends StatelessWidget {
           curve: Curves.easeOutCubic,
           builder: (context, v, _) => SizedBox(
             height: h,
+            width: w,
             child: ClipRect(
               child: OverflowBox(
+                minWidth: w,
+                maxWidth: w,
                 maxHeight: double.infinity,
                 alignment: Alignment.topCenter,
                 child: Transform.translate(
                   offset: Offset(0, -(v % 10) * h),
-                  child: Column(children: [for (var n = 0; n < 11; n++) SizedBox(height: h, child: Text('${n % 10}', style: st))]),
+                  child: Column(children: [for (var n = 0; n < 11; n++) SizedBox(height: h, child: Text('${n % 10}', style: st, textAlign: TextAlign.center))]),
                 ),
               ),
             ),
@@ -460,7 +464,7 @@ class _TiltCardState extends State<TiltCard> {
                 ..setEntry(3, 2, 0.0015)
                 ..rotateX(-o.dy * 0.35)
                 ..rotateY(o.dx * 0.35),
-              child: Stack(children: [
+              child: Stack(fit: StackFit.passthrough, children: [
                 child!,
                 Positioned.fill(
                   child: IgnorePointer(

@@ -615,15 +615,18 @@ class BubbleChart extends StatelessWidget {
           final w = box.maxWidth;
           final maxX = points.map((p) => p.$2).fold<double>(1, math.max);
           final maxV = points.map((p) => p.$4).fold<double>(0.1, math.max);
+          final minS = points.map((p) => p.$3).fold<double>(100, math.min);
+          final maxS = points.map((p) => p.$3).fold<double>(0, math.max);
+          const pad = 30.0;
           return SizedBox(
             height: height,
-            child: Stack(children: [
+            child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(child: CustomPaint(painter: _AxesPainter())),
               for (final (i, p) in points.indexed)
                 Builder(builder: (context) {
                   final d = (14 + 34 * math.sqrt(p.$4 / maxV)) * t;
-                  final x = 24 + (w - 48) * p.$2 / maxX;
-                  final y = (height - 24) * (1 - (p.$3 - 40).clamp(0, 60) / 60) + 4;
+                  final x = pad + (w - 2 * pad) * p.$2 / maxX;
+                  final y = pad + (height - 2 * pad - 12) * (1 - (p.$3 - minS) / math.max(1, maxS - minS));
                   return Positioned(
                     left: x - d / 2,
                     top: y - d / 2,
