@@ -50,9 +50,13 @@ class _TalkScreenState extends State<TalkScreen> {
   Widget build(BuildContext context) {
     final s = widget.state;
     _scrollToAnswerIfNew();
-    final hint = s.listening
-        ? 'Ich höre zu. Nochmal tippen, wenn du fertig bist.'
-        : s.voice.sttAvailable
+    final hint = s.thinking
+        ? 'Whisper und Gemma arbeiten auf deinem PC ...'
+        : s.listening
+        ? 'Ich höre zu. Nach einer kurzen Pause geht es von selbst weiter.'
+        : s.server.available
+            ? 'Tippen und sprechen. Erkennung mit Whisper und Gemma auf deinem PC.'
+            : s.voice.sttAvailable
             ? 'Tippen, sprechen, nochmal tippen.'
             : 'Kein Mikrofon erkannt: Tippen spielt einen Beispielsatz ab.';
     return ListView(

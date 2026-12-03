@@ -153,6 +153,79 @@ List<InfoCard> deadlineCards() {
   ];
 }
 
+/// Ausschreibungen einer Branche als Karten, so wie Gemma sie angefragt hat.
+List<InfoCard> industryCards(String industry, {String? region}) {
+  final list = industryTenders[industry] ?? tenders;
+  final name = industryNames[industry] ?? industry;
+  final where = region == null || region.isEmpty ? '' : ', Region $region';
+  return [
+    InfoCard(
+      kicker: 'Neu für $name$where',
+      big: '${list.length} passende Ausschreibungen',
+      small: 'Die beste: ${list.first.title.split(',').first} mit ${list.first.score} von 100.',
+      source: 'Tender Feed, erfunden',
+    ),
+    for (final x in list)
+      InfoCard(
+        kicker: '${x.score} von 100 · ${x.portal}',
+        big: x.title,
+        small: 'Frist ${x.deadline}, ${x.value}. ${x.why}',
+        source: x.source,
+        tone: x.score < 65 ? Tone.warn : Tone.normal,
+      ),
+  ];
+}
+
+/// Übersetzt die Antwort von Gemma in eine Aktion der App.
+/// Verteilpläne werden weiter mit den Regeln oben zerlegt.
+Reply fromServer({
+  required String intent,
+  required String text,
+  String? industry,
+  String? region,
+  String answer = '',
+  bool hasPending = false,
+  bool hasCards = false,
+}) {
+  switch (intent) {
+    case 'tenders':
+      return CardsReply(industry == null ? tenderCards() : industryCards(industry, region: region), 'tenders');
+    case 'deadlines':
+      return CardsReply(deadlineCards(), 'deadlines');
+    case 'briefing':
+      return const CardsReply(briefingCards, 'brief');
+    case 'penalty':
+      return const CardsReply(penaltyCards, 'penalty');
+    case 'distribute':
+      return PlanReply(buildPlan(normalize(text)));
+    case 'confirm':
+      if (hasPending) return const ConfirmReply();
+    case 'cancel':
+      if (hasPending) return const CancelReply();
+    case 'next':
+      if (hasCards) return const StepReply(1);
+    case 'previous':
+      if (hasCards) return const StepReply(-1);
+    case 'save':
+      return const SaveReply('t1');
+    case 'help':
+      return CardsReply([
+        InfoCard(
+          kicker: 'Das kannst du sagen',
+          big: answer.isEmpty ? 'Frag nach Ausschreibungen, Fristen oder Meetings' : answer,
+          small: exampleCommands.take(4).map((e) => '„$e“').join(', '),
+          source: 'Gemma, lokal',
+        ),
+      ], 'help');
+    case 'smalltalk':
+      if (answer.isNotEmpty) {
+        return CardsReply([InfoCard(kicker: 'keyspot Voice', big: answer, source: 'Gemma, lokal')], 'smalltalk');
+      }
+  }
+  // Gemma war unsicher: die einfachen Regeln probieren.
+  return understand(text, hasPending: hasPending, hasCards: hasCards);
+}
+
 DocPart? _partIn(String seg) {
   if (_hasStem(seg, ['haftung', 'vertragsstrafe', 'strafe'])) return Parts.liability;
   if (RegExp(r'los ?2|los zwei').hasMatch(seg)) return Parts.lot2;

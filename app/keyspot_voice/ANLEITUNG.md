@@ -126,4 +126,20 @@ flutter analyze
 flutter test
 ```
 
-Beide sollten ohne Fehler durchlaufen (Stand 03.12.2026: keine Hinweise, 15 Tests grün).
+Beide sollten ohne Fehler durchlaufen (Stand 03.12.2026: keine Hinweise, 19 Tests grün).
+
+## Echte Spracherkennung mit Whisper und Gemma
+
+Läuft auf dem PC der lokale Sprachserver (Ordner `server/` im Repo), nimmt die App
+beim Sprechknopf wirklich auf, schickt die Aufnahme an den Server und zeigt die Antwort:
+
+1. Whisper wandelt die Aufnahme in Text (lokal, ohne Internet).
+2. Gemma (über Ollama) versteht den Satz, zum Beispiel „Hol mir neue Ausschreibungen für die Bauindustrie“.
+3. Die App zeigt passende, erfundene Ausschreibungen und liest sie vor.
+
+Jede Aufnahme landet als WAV mit dem erkannten Text im Aufnahmeordner auf dem PC.
+Einrichtung und Start stehen in `server/README.md`. Ohne Server nutzt die App wie bisher die
+Android Spracherkennung und einfache Schlagwortregeln.
+
+Im Emulator muss das PC Mikrofon durchgereicht werden: `adb emu avd hostmicon`
+(oder im Emulator unter Extended controls, Microphone, „Virtual microphone uses host audio input“).

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/demo_data.dart';
+import '../services/recorder.dart';
+import '../services/voice_server.dart';
 import '../services/voice_service.dart';
 import 'auth.dart';
 import 'intent.dart';
@@ -16,10 +18,21 @@ class SentItem {
 
 /// Der ganze Zustand der App. Die Ansichten hören mit ListenableBuilder zu.
 class AppState extends ChangeNotifier {
-  AppState(this.voice, {this.auth = const AuthService()});
+  AppState(this.voice, {this.auth = const AuthService(), VoiceServer? server, Recorder? recorder})
+      : server = server ?? VoiceServer(),
+        recorder = recorder ?? Recorder();
 
   final VoiceService voice;
   final AuthService auth;
+
+  /// Whisper und Gemma auf dem PC. Ohne Server nutzt die App die Android
+  /// Spracherkennung und einfache Regeln.
+  final VoiceServer server;
+  final Recorder recorder;
+
+  /// true, solange Whisper und Gemma arbeiten.
+  bool thinking = false;
+  bool _recording = false;
 
   /// null heißt: nicht angemeldet, die App zeigt den Login.
   Session? session;
@@ -72,8 +85,92 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       _toasts.add(_errorText(e));
     };
+    recorder.onLevel = (l) {
+      level = l;
+      notifyListeners();
+    };
+    recorder.onSilence = () {
+      if (_recording) _stopRecording();
+    };
     await voice.init();
+    await server.check();
     notifyListeners();
+  }
+
+  /// Spracherkennung echt: über den Server (Whisper) oder Android.
+  bool get micReal => server.available || voice.sttAvailable;
+
+  Future<void> _startRecording() async {
+    if (!await recorder.hasPermission()) {
+      _toasts.add('Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.');
+      return;
+    }
+    simulated = false;
+    _recording = true;
+    listening = true;
+    heard = '';
+    notifyListeners();
+    try {
+      await recorder.start();
+    } catch (e) {
+      _recording = false;
+      listening = false;
+      notifyListeners();
+      _toasts.add('Aufnahme ging nicht: $e');
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    if (!_recording) return;
+    _recording = false;
+    listening = false;
+    level = 0;
+    final file = await recorder.stop();
+    if (file == null) {
+      notifyListeners();
+      _toasts.add('Nichts aufgenommen. Nochmal tippen und sprechen.');
+      return;
+    }
+    thinking = true;
+    heard = 'Ich höre mir das an ...';
+    notifyListeners();
+    try {
+      final r = await server.sendVoice(file, hasPending: pending != null, hasCards: cards != null);
+      thinking = false;
+      if (r.text.isEmpty) {
+        heard = '';
+        notifyListeners();
+        _toasts.add('Nichts verstanden. Nochmal tippen und sprechen.');
+        return;
+      }
+      _applyServer(r);
+    } catch (e) {
+      thinking = false;
+      heard = '';
+      server.available = false;
+      notifyListeners();
+      _toasts.add('Sprachserver auf dem PC nicht erreichbar. Läuft er?');
+    }
+  }
+
+  void _applyServer(ServerReply r) {
+    _remember(r.text);
+    final reply = fromServer(
+      intent: r.intent,
+      text: r.text,
+      industry: r.industry,
+      region: r.region,
+      answer: r.answer,
+      hasPending: pending != null,
+      hasCards: cards != null,
+    );
+    _apply(reply);
+  }
+
+  void _remember(String text) {
+    heard = text;
+    history.insert(0, text);
+    if (history.length > 8) history.removeLast();
   }
 
   String _errorText(String code) {
@@ -143,6 +240,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> pressTalk() async {
     trainingMode = false;
+    if (thinking) return;
+    if (_recording) {
+      await _stopRecording();
+      return;
+    }
     if (listening) {
       if (simulated) {
         _simTimer?.cancel();
@@ -156,6 +258,11 @@ class AppState extends ChangeNotifier {
     await stopSpeaking();
     heard = '';
     _handled = false;
+    if (!server.available) await server.check();
+    if (server.available) {
+      await _startRecording();
+      return;
+    }
     if (voice.sttAvailable) {
       simulated = false;
       listening = true;
@@ -227,11 +334,27 @@ class AppState extends ChangeNotifier {
 
   // ---------------- Verstehen und antworten ----------------
 
-  void handle(String text) {
-    heard = text;
-    history.insert(0, text);
-    if (history.length > 8) history.removeLast();
-    final reply = understand(text, hasPending: pending != null, hasCards: cards != null);
+  /// Versteht einen Satz: mit Gemma, wenn der Server läuft, sonst mit Regeln.
+  Future<void> handle(String text) async {
+    if (server.available) {
+      thinking = true;
+      heard = text;
+      notifyListeners();
+      try {
+        final r = await server.understand(text, hasPending: pending != null, hasCards: cards != null);
+        thinking = false;
+        _applyServer(r);
+        return;
+      } catch (_) {
+        thinking = false;
+        server.available = false;
+      }
+    }
+    _remember(text);
+    _apply(understand(text, hasPending: pending != null, hasCards: cards != null));
+  }
+
+  void _apply(Reply reply) {
     switch (reply) {
       case ConfirmReply():
         confirmSend();
@@ -411,6 +534,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _simTimer?.cancel();
+    recorder.dispose();
     _toasts.close();
     super.dispose();
   }

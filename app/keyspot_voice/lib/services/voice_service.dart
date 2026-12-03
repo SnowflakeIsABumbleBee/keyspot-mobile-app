@@ -36,6 +36,12 @@ class VoiceService {
       lastError = e.toString();
     }
     try {
+      // Ohne feste Engine bleibt das Vorlesen im Emulator manchmal stumm.
+      final engines = await _tts.getEngines;
+      if (engines is List && engines.contains(AppConfig.ttsEngine)) {
+        await _tts.setEngine(AppConfig.ttsEngine);
+      }
+      await _tts.setVolume(1.0);
       await _tts.setLanguage(AppConfig.ttsLanguage);
       await _tts.setSpeechRate(AppConfig.defaultSpeechRate);
       await _tts.awaitSpeakCompletion(true);
