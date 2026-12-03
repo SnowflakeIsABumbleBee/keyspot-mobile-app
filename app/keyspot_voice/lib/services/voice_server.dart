@@ -15,6 +15,7 @@ class ServerReply {
     this.region,
     this.answer = '',
     this.file,
+    this.wake = false,
   });
 
   factory ServerReply.fromJson(Map<String, dynamic> j) => ServerReply(
@@ -24,7 +25,11 @@ class ServerReply {
         region: j['region'] as String?,
         answer: (j['answer'] ?? '') as String,
         file: j['file'] as String?,
+        wake: j['wake'] == true,
       );
+
+  /// Nur beim Weckwort: true, wenn der Satz mit „keyspot“ begann.
+  final bool wake;
 
   /// Was erkannt wurde.
   final String text;
@@ -67,6 +72,19 @@ class VoiceServer {
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
     if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');
     return ServerReply.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+  }
+
+  /// Weckwort Prüfung für einen kurzen Abschnitt. Der Server verwirft
+  /// Abschnitte ohne „keyspot“ sofort.
+  Future<ServerReply> wake(File wav, {bool hasPending = false, bool hasCards = false}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/wake'))
+      ..fields['hasPending'] = '$hasPending'
+      ..fields['hasCards'] = '$hasCards'
+      ..files.add(await http.MultipartFile.fromPath('audio', wav.path, filename: 'abschnitt.wav'));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    if (res.statusCode != 200) throw HttpException('Server ${res.statusCode}');
+    final j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return j['wake'] == true ? ServerReply.fromJson(j) : const ServerReply(text: '', intent: 'none');
   }
 
   Future<ServerReply> understand(String text, {bool hasPending = false, bool hasCards = false}) async {

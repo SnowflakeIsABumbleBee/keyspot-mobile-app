@@ -6,6 +6,8 @@ Emulator unter http://10.0.2.2:8765.
 * POST /voice   nimmt eine WAV Aufnahme an, speichert sie im Aufnahmeordner,
                 erkennt den Text mit Whisper (lokal) und versteht ihn mit Gemma.
 * POST /intent  versteht einen getippten Satz mit Gemma.
+* POST /wake    Weckwort: prueft, ob ein kurzer Abschnitt mit "keyspot" beginnt.
+                Abschnitte ohne Weckwort werden sofort verworfen, nichts gespeichert.
 * GET  /health  sagt, ob Whisper und Gemma bereit sind.
 
 Alles laeuft lokal. Es geht nichts ins Internet ausser dem einmaligen
@@ -219,6 +221,54 @@ def intent(payload: dict):
     data = understand(text, bool(payload.get("hasPending")), bool(payload.get("hasCards")))
     data["text"] = text
     return data
+
+
+# "keyspot" in allen Schreibweisen, die Whisper daraus macht.
+WAKE_RE = re.compile(
+    r"^\W*(?:(?:hey|hallo|hi|okay|ok|he)\W+)?"
+    r"(?:key\W?spots?|kee\W?spot|keys\W?pot|ki\W?spott?|kie\W?spott?|kei\W?spott?|kay\W?spot|kiespot|keyspott)"
+    r"\b\W*(.*)$",
+    re.I | re.S,
+)
+
+
+def wake_split(text: str):
+    """Gibt (True, Rest) zurueck, wenn der Satz mit dem Weckwort beginnt."""
+    m = WAKE_RE.match(text.strip())
+    if not m:
+        return False, ""
+    return True, m.group(1).strip(" .,!?:;")
+
+
+@app.post("/wake")
+def wake(
+    audio: UploadFile = File(...),
+    hasPending: str = Form("false"),
+    hasCards: str = Form("false"),
+):
+    tmp = Path(os.environ.get("TEMP", ".")) / f"keyspot_wake_{time.time_ns()}.wav"
+    data = audio.file.read()
+    tmp.write_bytes(data)
+    try:
+        text = transcribe(tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
+    hit, rest = wake_split(text)
+    if not hit:
+        return {"wake": False}
+    log.info("Weckwort erkannt: %s", text)
+    # Nur Saetze mit Weckwort kommen in den Aufnahmeordner.
+    RECORDINGS.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    (RECORDINGS / f"{stamp}_weckwort.wav").write_bytes(data)
+    if not rest:
+        result = {"wake": True, "intent": "unknown", "industry": None, "region": None, "answer": "", "text": ""}
+    else:
+        result = understand(rest, hasPending == "true", hasCards == "true")
+        result.update(wake=True, text=rest)
+    result["file"] = f"{stamp}_weckwort.wav"
+    (RECORDINGS / f"{stamp}_weckwort.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return JSONResponse(result)
 
 
 @app.post("/voice")

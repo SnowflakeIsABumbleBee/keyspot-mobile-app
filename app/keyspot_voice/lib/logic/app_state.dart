@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -33,6 +34,14 @@ class AppState extends ChangeNotifier {
   /// true, solange Whisper und Gemma arbeiten.
   bool thinking = false;
   bool _recording = false;
+
+  /// Weckwort „keyspot“: das Mikrofon lauscht dauerhaft auf kurze Sätze.
+  bool wakeWord = false;
+  bool _wakeRunning = false;
+
+  /// Was gerade mit der Aufnahme passiert, sichtbar unter dem Knopf.
+  String recordStatus = '';
+  Timer? _recTimer;
 
   /// null heißt: nicht angemeldet, die App zeigt den Login.
   Session? session;
@@ -110,9 +119,20 @@ class AppState extends ChangeNotifier {
     listening = true;
     heard = '';
     notifyListeners();
+    recordStatus = 'Aufnahme läuft, 0 s';
+    _recTimer?.cancel();
+    _recTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      final sec = recorder.elapsed.inSeconds;
+      recordStatus = recorder.micSilent && sec >= 2
+          ? 'Aufnahme läuft, $sec s. Vom Mikrofon kommt noch nichts an.'
+          : 'Aufnahme läuft, $sec s. Tippe auf Fertig, wenn du fertig bist.';
+      notifyListeners();
+    });
     try {
       await recorder.start();
     } catch (e) {
+      _recTimer?.cancel();
+      recordStatus = '';
       _recording = false;
       listening = false;
       notifyListeners();
@@ -125,28 +145,36 @@ class AppState extends ChangeNotifier {
     _recording = false;
     listening = false;
     level = 0;
+    _recTimer?.cancel();
+    final secs = recorder.elapsed.inMilliseconds / 1000;
+    final silent = recorder.micSilent;
     final file = await recorder.stop();
-    if (file == null) {
+    if (file == null || silent) {
+      recordStatus = silent
+          ? 'Vom Mikrofon kam nichts an. Ist am PC das richtige Mikrofon eingestellt?'
+          : 'Nichts aufgenommen. Nochmal tippen und sprechen.';
       notifyListeners();
-      _toasts.add('Nichts aufgenommen. Nochmal tippen und sprechen.');
       return;
     }
     thinking = true;
-    heard = 'Ich höre mir das an ...';
+    recordStatus = 'Aufnahme gespeichert (${secs.toStringAsFixed(1).replaceAll('.', ',')} s). Whisper hört sie sich an ...';
+    heard = '';
     notifyListeners();
     try {
       final r = await server.sendVoice(file, hasPending: pending != null, hasCards: cards != null);
       thinking = false;
       if (r.text.isEmpty) {
         heard = '';
+        recordStatus = 'Aufnahme gespeichert, aber Whisper hat keine Worte erkannt. Etwas lauter oder näher ans Mikrofon.';
         notifyListeners();
-        _toasts.add('Nichts verstanden. Nochmal tippen und sprechen.');
         return;
       }
+      recordStatus = 'Erkannt von Whisper, verstanden von Gemma.';
       _applyServer(r);
     } catch (e) {
       thinking = false;
       heard = '';
+      recordStatus = 'Sprachserver auf dem PC nicht erreichbar.';
       server.available = false;
       notifyListeners();
       _toasts.add('Sprachserver auf dem PC nicht erreichbar. Läuft er?');
@@ -200,8 +228,92 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ---------------- Weckwort ----------------
+
+  Future<void> setWakeWord(bool on) async {
+    if (on && !server.available) await server.check();
+    if (on && !server.available) {
+      _toasts.add('Das Weckwort braucht den Sprachserver auf dem PC.');
+      return;
+    }
+    if (on && !await recorder.hasPermission()) {
+      _toasts.add('Mikrofon ist nicht erlaubt. Bitte in den Einstellungen freigeben.');
+      return;
+    }
+    wakeWord = on;
+    recordStatus = on ? 'Weckwort an. Sag „keyspot“ und dann, was du brauchst.' : '';
+    notifyListeners();
+    if (on) {
+      _wakeLoop();
+    } else {
+      await recorder.cancelSegment();
+    }
+  }
+
+  Future<void> _wakeLoop() async {
+    if (_wakeRunning) return;
+    _wakeRunning = true;
+    try {
+      while (wakeWord && session != null) {
+        // Nicht lauschen, solange die App selbst spricht oder schon zuhört.
+        if (listening || thinking || _recording || voice.speaking) {
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        File? part;
+        final spokeBefore = voice.speakCount;
+        try {
+          part = await recorder.segment();
+        } catch (_) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        // Hat die App währenddessen selbst vorgelesen, ist das ihre eigene Stimme.
+        if (!wakeWord || part == null || voice.speakCount != spokeBefore || voice.speaking) {
+          _deleteQuietly(part);
+          continue;
+        }
+        try {
+          final r = await server.wake(part, hasPending: pending != null, hasCards: cards != null);
+          if (!r.wake) continue;
+          if (r.text.isEmpty) {
+            // Nur „keyspot“ gesagt: kurz antworten und dann richtig zuhören.
+            recordStatus = 'keyspot gehört. Ich höre zu.';
+            notifyListeners();
+            await sayNow('Ja?');
+            if (wakeWord && !listening) await _startRecording();
+          } else {
+            recordStatus = 'keyspot gehört. Erkannt von Whisper, verstanden von Gemma.';
+            _applyServer(r);
+            // Dem Vorlesen Zeit geben anzufangen, bevor wieder gelauscht wird.
+            await Future<void>.delayed(const Duration(milliseconds: 800));
+          }
+        } catch (_) {
+          await server.check();
+          if (!server.available) {
+            wakeWord = false;
+            recordStatus = 'Weckwort aus: Sprachserver auf dem PC nicht erreichbar.';
+            notifyListeners();
+          }
+        } finally {
+          _deleteQuietly(part);
+        }
+      }
+    } finally {
+      _wakeRunning = false;
+    }
+  }
+
+  void _deleteQuietly(File? f) {
+    try {
+      if (f != null && f.existsSync()) f.deleteSync();
+    } catch (_) {}
+  }
+
   /// Meldet ab und vergisst alles aus dieser Sitzung.
   Future<void> signOut() async {
+    wakeWord = false;
+    await recorder.cancelSegment();
     _simTimer?.cancel();
     if (listening && !simulated) await voice.stopListening();
     await stopSpeaking();
@@ -241,6 +353,7 @@ class AppState extends ChangeNotifier {
   Future<void> pressTalk() async {
     trainingMode = false;
     if (thinking) return;
+    if (recorder.inSegment) await recorder.cancelSegment();
     if (_recording) {
       await _stopRecording();
       return;
@@ -534,6 +647,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _simTimer?.cancel();
+    _recTimer?.cancel();
     recorder.dispose();
     _toasts.close();
     super.dispose();

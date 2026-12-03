@@ -32,6 +32,7 @@ Für ein echtes Handy im WLAN müsste der Server auf `0.0.0.0` hören und die Ap
 
 * `GET /health` Status von Whisper und Gemma
 * `POST /voice` Formular mit `audio` (WAV, 16 bit), optional `hasPending`, `hasCards`
+* `POST /wake` kurzer Abschnitt (WAV) für das Weckwort „keyspot“. Ohne Weckwort: `{"wake": false}`, nichts wird gespeichert. Mit Weckwort und Befehl kommt die volle Antwort, nur „keyspot“ allein liefert `text` leer.
 * `POST /intent` JSON `{"text": "...", "hasPending": false, "hasCards": false}`
 
 Antwort: `{"text", "intent", "industry", "region", "answer"}`. Absichten: tenders, deadlines,

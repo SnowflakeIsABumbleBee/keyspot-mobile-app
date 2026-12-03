@@ -143,3 +143,11 @@ Android Spracherkennung und einfache Schlagwortregeln.
 
 Im Emulator muss das PC Mikrofon durchgereicht werden: `adb emu avd hostmicon`
 (oder im Emulator unter Extended controls, Microphone, „Virtual microphone uses host audio input“).
+
+### Weckwort „keyspot“
+
+Auf dem Sprechen Schirm gibt es den Schalter „Weckwort keyspot“. Ist er an, lauscht die App
+dauerhaft. Sagst du „keyspot, hol mir neue Ausschreibungen für den Bau“, führt sie den Befehl
+direkt aus. Sagst du nur „keyspot“, antwortet sie „Ja?“ und hört zu. Kurze Abschnitte gehen nur an
+den Sprachserver auf dem eigenen PC, Abschnitte ohne Weckwort werden sofort gelöscht. Während die
+App vorliest, lauscht sie nicht, damit sie sich nicht selbst weckt.

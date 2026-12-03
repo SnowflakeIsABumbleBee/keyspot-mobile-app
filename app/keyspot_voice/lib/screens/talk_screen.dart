@@ -53,7 +53,7 @@ class _TalkScreenState extends State<TalkScreen> {
     final hint = s.thinking
         ? 'Whisper und Gemma arbeiten auf deinem PC ...'
         : s.listening
-        ? 'Ich höre zu. Nach einer kurzen Pause geht es von selbst weiter.'
+        ? 'Ich höre zu. Nach gut zwei Sekunden Pause geht es von selbst weiter.'
         : s.server.available
             ? 'Tippen und sprechen. Erkennung mit Whisper und Gemma auf deinem PC.'
             : s.voice.sttAvailable
@@ -81,8 +81,44 @@ class _TalkScreenState extends State<TalkScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 17, color: s.heard.isEmpty ? Ks.muted : Ks.soft, fontWeight: FontWeight.w500),
         ),
+        if (s.recordStatus.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(s.recordStatus,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: s.listening ? Ks.lime : Ks.soft, fontSize: 14, fontWeight: FontWeight.w600)),
+        ],
         const SizedBox(height: 6),
         Text(hint, textAlign: TextAlign.center, style: const TextStyle(color: Ks.muted, fontSize: 12)),
+        if (s.server.available) ...[
+          const SizedBox(height: 10),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: s.wakeWord,
+                  onChanged: s.setWakeWord,
+                  activeThumbColor: Ks.lime,
+                  title: const Text('Weckwort „keyspot“', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Wie „Hey Google“: „keyspot, hol mir neue Ausschreibungen“.',
+                      style: TextStyle(color: Ks.muted, fontSize: 12)),
+                ),
+                if (s.wakeWord)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Datenschutz: Das Mikrofon hört dauerhaft mit, solange der Schalter an ist. '
+                      'Kurze Abschnitte gehen nur an deinen eigenen PC. Abschnitte ohne „keyspot“ '
+                      'werden sofort gelöscht, nur Sätze mit Weckwort landen im Aufnahmeordner.',
+                      style: TextStyle(color: Ks.warn, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         KeyedSubtree(key: _answerKey, child: _answer(context)),
         if (!s.driveMode) ...[

@@ -15,6 +15,13 @@ class VoiceService {
   final FlutterTts _tts = FlutterTts();
 
   bool sttAvailable = false;
+
+  /// true, solange vorgelesen wird. Das Weckwort lauscht dann nicht,
+  /// sonst hört die App sich selbst.
+  bool speaking = false;
+
+  /// Zählt jedes Vorlesen, damit das Weckwort eigene Sätze verwerfen kann.
+  int speakCount = 0;
   String? lastError;
 
   /// Wird bei jeder Statusänderung der Erkennung aufgerufen
@@ -82,11 +89,15 @@ class VoiceService {
   /// Spricht den Text und kommt zurück, wenn er fertig gesprochen ist.
   /// false heißt: kein Vorlesen möglich, die App blättert dann nicht selbst weiter.
   Future<bool> speak(String text) async {
+    speaking = true;
+    speakCount++;
     try {
       final r = await _tts.speak(text);
       return r == 1 || r == true;
     } catch (_) {
       return false;
+    } finally {
+      speaking = false;
     }
   }
 
