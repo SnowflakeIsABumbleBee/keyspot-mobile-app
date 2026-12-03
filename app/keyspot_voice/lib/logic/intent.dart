@@ -214,12 +214,12 @@ Reply fromServer({
           kicker: 'Das kannst du sagen',
           big: answer.isEmpty ? 'Frag nach Ausschreibungen, Fristen oder Meetings' : answer,
           small: exampleCommands.take(4).map((e) => '„$e“').join(', '),
-          source: 'Gemma, lokal',
+          source: 'keyspot Assistent',
         ),
       ], 'help');
     case 'smalltalk':
       if (answer.isNotEmpty) {
-        return CardsReply([InfoCard(kicker: 'keyspot Voice', big: answer, source: 'Gemma, lokal')], 'smalltalk');
+        return CardsReply([InfoCard(kicker: 'keyspot Voice', big: answer, source: 'keyspot Assistent')], 'smalltalk');
       }
   }
   // Gemma war unsicher: die einfachen Regeln probieren.

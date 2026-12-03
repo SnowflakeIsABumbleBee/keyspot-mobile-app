@@ -161,7 +161,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     thinking = true;
-    recordStatus = 'Aufnahme gespeichert (${secs.toStringAsFixed(1).replaceAll('.', ',')} s). Whisper hört sie sich an ...';
+    recordStatus = 'Aufnahme gespeichert (${secs.toStringAsFixed(1).replaceAll('.', ',')} s). keyspot hört sie sich an ...';
     heard = '';
     notifyListeners();
     try {
@@ -171,11 +171,11 @@ class AppState extends ChangeNotifier {
         heard = '';
         recordStatus = r.zeroShare > 0.5
             ? 'Das Mikrofon des Emulators hat ausgesetzt, es kam nur Stille an. Bitte einfach nochmal tippen.'
-            : 'Whisper hat keine Worte erkannt. Bitte nochmal, etwas näher ans Mikrofon.';
+            : 'keyspot hat keine Worte erkannt. Bitte nochmal, etwas näher ans Mikrofon.';
         notifyListeners();
         return;
       }
-      recordStatus = 'Erkannt von Whisper, verstanden von Gemma.';
+      recordStatus = 'keyspot hat dich verstanden.';
       _applyServer(r);
     } catch (e) {
       thinking = false;
@@ -292,7 +292,7 @@ class AppState extends ChangeNotifier {
             notifyListeners();
             if (wakeWord && !listening) await _startRecording();
           } else {
-            recordStatus = 'keyspot gehört. Erkannt von Whisper, verstanden von Gemma.';
+            recordStatus = 'keyspot hat dich verstanden.';
             _applyServer(r);
             // Dem Vorlesen Zeit geben anzufangen, bevor wieder gelauscht wird.
             await Future<void>.delayed(const Duration(milliseconds: 800));

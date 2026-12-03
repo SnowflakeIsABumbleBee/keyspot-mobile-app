@@ -51,11 +51,11 @@ class _TalkScreenState extends State<TalkScreen> {
     final s = widget.state;
     _scrollToAnswerIfNew();
     final hint = s.thinking
-        ? 'Whisper und Gemma arbeiten auf deinem PC ...'
+        ? 'keyspot denkt nach ...'
         : s.listening
         ? 'Ich höre zu. Nach gut zwei Sekunden Pause geht es von selbst weiter.'
         : s.server.available
-            ? 'Tippen und sprechen. Erkennung mit Whisper und Gemma auf deinem PC.'
+            ? 'Tippen und sprechen.'
             : s.voice.sttAvailable
             ? 'Tippen, sprechen, nochmal tippen.'
             : 'Kein Mikrofon erkannt: Tippen spielt einen Beispielsatz ab.';
