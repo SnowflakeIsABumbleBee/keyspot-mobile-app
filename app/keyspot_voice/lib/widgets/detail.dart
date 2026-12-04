@@ -52,7 +52,7 @@ class DetailSection extends StatelessWidget {
             childrenPadding: const EdgeInsets.fromLTRB(0, 4, 0, 0),
             backgroundColor: Colors.transparent,
             collapsedBackgroundColor: Ks.card,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Ks.line)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Ks.line)),
             clipBehavior: Clip.antiAlias,
             iconColor: Ks.lime,

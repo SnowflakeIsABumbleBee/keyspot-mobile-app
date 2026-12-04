@@ -690,7 +690,7 @@ class _TalkScreenState extends State<TalkScreen> {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('SCHLAG AUF SCHLAG', style: kicker)),
+              const Expanded(child: Text('ANTWORT', style: kicker)),
               Text('${s.cardIndex + 1} von ${cards.length}', style: mutedStyle),
             ],
           ),

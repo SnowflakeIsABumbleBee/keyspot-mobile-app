@@ -35,7 +35,7 @@ void main() {
 
     state.handle('Bereite mich auf mein nächstes Meeting vor');
     await tester.pumpAndSettle();
-    expect(find.text('SCHLAG AUF SCHLAG'), findsOneWidget);
+    expect(find.text('ANTWORT'), findsOneWidget);
     expect(find.text('1 von 6'), findsOneWidget);
 
     state.handle('Schick die Haftung an Recht und Los 2 an Jonas');

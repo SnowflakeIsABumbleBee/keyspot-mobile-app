@@ -360,7 +360,10 @@ OfferReply? offerCommand(String text, Offer offer) {
         InfoCard(
           kicker: 'Dringend, ${offer.critical.length} kritisch',
           big: offer.critical.first.title,
-          small: [for (final i in offer.critical) '${i.title} bis ${i.due}, ${teamMember(i.owner).name}. ${i.note}'].join(' '),
+          small: [
+            for (final i in offer.critical)
+              '${i.title} bis ${i.due}, ${teamMember(i.owner).name}.${i.note.isEmpty ? '' : ' ${i.note[0].toUpperCase()}${i.note.substring(1)}${i.note.endsWith('.') ? '' : '.'}'}'
+          ].join(' '),
           tone: Tone.warn,
           source: 'Angebot $name',
         ),
