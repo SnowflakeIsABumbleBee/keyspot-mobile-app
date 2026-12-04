@@ -171,7 +171,7 @@ class OfferScreen extends StatelessWidget {
         PhaseStepper(phases: const ['Go', 'Eignung', 'Kalkulation', 'Freigabe', 'Abgabe'], current: current),
         if (due != null) ...[
           const SizedBox(height: 14),
-          const Text('NOCH BIS ZUR FRIST', style: kicker),
+          Text('NOCH BIS ZUR ABGABE, ${t!.deadline}', style: kicker),
           const SizedBox(height: 8),
           FlipCountdown(until: due.add(const Duration(hours: 10))),
         ],
@@ -252,7 +252,19 @@ class OfferScreen extends StatelessWidget {
         ),
       );
 
-  /// Termine mit gilt und bisher, dazu die Prüfung der Reihenfolge.
+  static const _months = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+  static String _relative(DateTime d) {
+    final now = DateTime.now();
+    final days = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    if (days == 0) return 'heute';
+    if (days == 1) return 'morgen';
+    if (days < 0) return 'vor ${-days} Tagen';
+    return 'in $days Tagen';
+  }
+
+  /// Termine mit gilt und bisher als Zeitstrahl: Datumskachel, Abstand zu
+  /// heute, Quelle. Darüber steht klar, aus welchem Paket sie kommen.
   Widget _termine(Package p) {
     final warn = p.zeitfolge();
     // Termine ohne Datum (zum Beispiel „nach Vereinbarung“) stehen am Ende.
@@ -262,41 +274,66 @@ class OfferScreen extends StatelessWidget {
           : b.date == null
               ? -1
               : a.date!.compareTo(b.date!));
+    final today = DateTime.now();
+    final nextIdx = list.indexWhere((f) => f.date != null && !f.date!.isBefore(DateTime(today.year, today.month, today.day)));
     return GlassPanel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(p.fromPc ? 'Vom PC: ${p.name}' : p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        const SizedBox(height: 8),
         Row(children: [
-          const Expanded(child: Text('TERMINE AUS DEM PAKET', style: kicker)),
+          Icon(p.fromPc ? Icons.usb_rounded : Icons.folder_open_rounded, color: Ks.lime, size: 18),
+          const SizedBox(width: 6),
+          Expanded(child: Text(p.fromPc ? 'FRISTEN, VOM PC GEHOLT' : 'FRISTEN AUS DEM PAKET', style: kicker)),
           Tag(warn.isEmpty ? 'Reihenfolge stimmt' : '${warn.length} prüfen', ok: warn.isEmpty),
         ]),
-        const SizedBox(height: 10),
-        for (final f in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 4),
+        Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        const SizedBox(height: 12),
+        for (final (i, f) in list.indexed)
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Datumskachel
               Container(
-                width: 10,
-                height: 10,
-                margin: const EdgeInsets.only(top: 5, right: 10),
-                decoration: BoxDecoration(color: f.key == 'angebotsfrist' ? Ks.lime : Ks.blue, shape: BoxShape.circle),
+                width: 58,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: f.key == 'angebotsfrist' ? Ks.lime : (i == nextIdx ? Ks.blue : Colors.white.withValues(alpha: 0.06)),
+                  border: Border.all(color: f.date == null ? Ks.line : Colors.transparent),
+                ),
+                child: f.date == null
+                    ? const Center(child: Icon(Icons.event_busy_rounded, color: Ks.muted, size: 20))
+                    : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('${f.date!.day}',
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                height: 1,
+                                color: f.key == 'angebotsfrist' ? Ks.navy : Colors.white)),
+                        Text('${_months[f.date!.month - 1]} ${f.date!.year % 100}',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: f.key == 'angebotsfrist' ? Ks.navy : Ks.soft)),
+                      ]),
               ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(f.label, style: const TextStyle(color: Ks.soft, fontSize: 12)),
-                  Row(children: [
-                    Flexible(child: Text(f.value, style: const TextStyle(fontWeight: FontWeight.w700))),
-                    if (f.bisher != null) ...[
-                      const SizedBox(width: 6),
-                      const Tag('gilt', ok: true),
-                    ],
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Row(children: [
+                      Flexible(child: Text(f.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+                      if (f.bisher != null) ...[const SizedBox(width: 6), const Tag('gilt', ok: true)],
+                    ]),
+                    const SizedBox(height: 2),
+                    Text(
+                      f.date == null ? f.value : '${f.value}  ·  ${_relative(f.date!)}',
+                      style: TextStyle(color: i == nextIdx ? Ks.blue : Ks.soft, fontSize: 12, fontWeight: i == nextIdx ? FontWeight.w700 : FontWeight.w400),
+                    ),
+                    if (f.bisher != null)
+                      Text('bisher ${f.bisher} · ${f.bisherSource}',
+                          style: const TextStyle(color: Ks.muted, fontSize: 11, decoration: TextDecoration.lineThrough)),
                   ]),
-                  if (f.bisher != null)
-                    Text('bisher ${f.bisher} · ${f.bisherSource}',
-                        style: const TextStyle(color: Ks.muted, fontSize: 12, decoration: TextDecoration.lineThrough)),
-                ]),
+                ),
               ),
-              _source(f.source),
+              Padding(padding: const EdgeInsets.only(bottom: 10), child: Center(child: _source(f.source))),
             ]),
           ),
         for (final w in warn) Text(w, style: const TextStyle(color: Ks.warn, fontSize: 12)),

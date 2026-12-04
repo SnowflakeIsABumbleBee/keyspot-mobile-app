@@ -129,6 +129,10 @@ class _TendersScreenState extends State<TendersScreen> {
                               Text('${p['titel']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                               Text('${p['dokumente']} Dokumente, ${p['seiten']} Seiten · geprüft ${p['zeit']}',
                                   style: const TextStyle(color: Ks.muted, fontSize: 12)),
+                              if (p['aktiv'] == true && s.package.fromPc && s.package.fact('angebotsfrist') != null) ...[
+                                const SizedBox(height: 6),
+                                _deadlineChip(s.package.fact('angebotsfrist')!.value, s.package.fact('angebotsfrist')!.date),
+                              ],
                             ]),
                           ),
                           if (p['aktiv'] == true) const Tag('offen', ok: true),
@@ -261,6 +265,25 @@ class _TendersScreenState extends State<TendersScreen> {
           Text(label, style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 12)),
         ]),
       );
+
+  /// Abgabefrist als Kapsel mit Abstand zu heute, rot unter 14 Tagen.
+  static Widget _deadlineChip(String value, DateTime? d) {
+    final now = DateTime.now();
+    final days = d == null ? null : DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final c = days == null ? Ks.soft : days < 14 ? Ks.red : Ks.lime;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: 0.6)), color: c.withValues(alpha: 0.1)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.flag_rounded, size: 14, color: c),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text('Abgabe $value${days == null ? '' : '  ·  noch $days Tage'}',
+              overflow: TextOverflow.ellipsis, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+      ]),
+    );
+  }
 
   static double _mio(String v) {
     final m = RegExp(r'(\d+(?:[.,]\d+)*)').firstMatch(v);
