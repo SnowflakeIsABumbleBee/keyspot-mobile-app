@@ -498,14 +498,14 @@ class FunnelChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final max = stages.first.$2.toDouble();
+    final max = stages.map((s) => s.$2).fold<int>(1, math.max).toDouble();
     return Grow(
       builder: (t) => Column(children: [
         for (final (i, s) in stages.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: LayoutBuilder(builder: (context, box) {
-              final w = box.maxWidth * (0.3 + 0.7 * s.$2 / (max == 0 ? 1 : max)) * (0.4 + 0.6 * t);
+              final w = box.maxWidth * (0.45 + 0.55 * s.$2 / max) * (0.4 + 0.6 * t);
               final c = colors?[i] ?? _palette[i % _palette.length];
               final on = selected == i;
               return Center(

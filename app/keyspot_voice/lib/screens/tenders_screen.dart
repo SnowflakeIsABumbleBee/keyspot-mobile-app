@@ -40,7 +40,7 @@ class _TendersScreenState extends State<TendersScreen> {
       widget.state.setTab(2);
       return;
     }
-    setState(() => _stage = st == TenderStage.gefunden ? null : st);
+    setState(() => _stage = st);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _listKey.currentContext;
       if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
@@ -53,7 +53,7 @@ class _TendersScreenState extends State<TendersScreen> {
     final l = [
       for (final t in allTenders)
         if ((q.isEmpty || '${t.title} ${t.buyer} ${t.portal} ${t.region}'.toLowerCase().contains(q)) &&
-            (_stage == null || s.stageOf(t).index >= _stage!.index))
+            (_stage == null || s.stageOf(t) == _stage))
           t,
     ];
     l.sort((a, b) => _sort == _Sort.passung ? b.score.compareTo(a.score) : a.daysLeft.compareTo(b.daysLeft));
@@ -309,26 +309,12 @@ class _TendersScreenState extends State<TendersScreen> {
           colors: [for (final t in ts) stageColor[s.stageOf(t)]!],
           onTap: (i) => _details(context, ts[i]),
         ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 6, children: [
-          for (final st in TenderStage.values)
-            ActionChip(
-              avatar: CircleAvatar(backgroundColor: stageColor[st]!, radius: 6),
-              label: Text('${st.label} ${now[st]}'),
-              labelStyle: const TextStyle(color: Ks.soft, fontSize: 12),
-              backgroundColor: Ks.card,
-              side: BorderSide(color: stageColor[st]!.withValues(alpha: 0.5)),
-              shape: const StadiumBorder(),
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _openStage(st),
-            ),
-        ]),
         const SizedBox(height: 18),
-        const Text('VOM FUND ZUM ANGEBOT', style: kicker),
-        const Text('Jede Stufe zählt alle, die mindestens so weit sind. Antippen zeigt sie.', style: mutedStyle),
+        const Text('WIE WEIT SIND DIE AUSSCHREIBUNGEN', style: kicker),
+        const Text('Gleiche Farben und gleiche Zahlen wie die Blasen oben. Antippen zeigt genau diese.', style: mutedStyle),
         const SizedBox(height: 8),
         FunnelChart(
-          stages: [for (final st in TenderStage.values) (st.label, s.reached(st).length)],
+          stages: [for (final st in TenderStage.values) (st.label, now[st]!)],
           colors: [for (final st in TenderStage.values) stageColor[st]!],
           selected: _stage?.index,
           onTap: (i) => _openStage(TenderStage.values[i]),
