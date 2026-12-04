@@ -674,3 +674,84 @@ class KanbanBoard<T extends Object> extends StatelessWidget {
         ]),
       );
 }
+
+// ------------------------------------------------------------------ Equalizer
+
+/// Equalizer: Balken, die tanzen, solange [active] ist, sonst ruhig glimmen.
+class Equalizer extends StatefulWidget {
+  const Equalizer({super.key, required this.active, this.bars = 24, this.height = 56});
+  final bool active;
+  final int bars;
+  final double height;
+
+  @override
+  State<Equalizer> createState() => _EqualizerState();
+}
+
+class _EqualizerState extends State<Equalizer> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 2));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_inTest) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: widget.height,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            for (var i = 0; i < widget.bars; i++)
+              Expanded(
+                child: Center(
+                  child: Container(
+                    width: 4,
+                    height: widget.height *
+                        (widget.active
+                            ? 0.2 + 0.8 * (0.5 + 0.5 * math.sin(_c.value * 2 * math.pi * 3 + i * 0.7)).abs() * (0.6 + 0.4 * math.sin(i * 1.3).abs())
+                            : 0.12 + 0.1 * (0.5 + 0.5 * math.sin(_c.value * 2 * math.pi + i * 0.5))),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(2),
+                      gradient: const LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Ks.blue, Ks.lime]),
+                      boxShadow: widget.active ? [BoxShadow(color: Ks.lime.withValues(alpha: 0.4), blurRadius: 6)] : null,
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+// ------------------------------------------------------------------ Neon Rahmen
+
+/// Panel mit leuchtendem Verlaufsrahmen.
+class NeonPanel extends StatelessWidget {
+  const NeonPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.colors = const [Ks.lime, Ks.blue, Color(0xFFB98CFF)]});
+  final Widget child;
+  final EdgeInsets padding;
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(1.5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(colors: colors),
+          boxShadow: [BoxShadow(color: colors[1].withValues(alpha: 0.22), blurRadius: 22)],
+        ),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(color: Ks.deep, borderRadius: BorderRadius.circular(20.5)),
+          child: child,
+        ),
+      );
+}

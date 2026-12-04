@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/fx2.dart';
+import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
 
 /// Stimmtest, Vorlesen und Datenschutz Schalter.
@@ -18,8 +20,42 @@ class VoiceScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
-        const Text('Stimme', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const Text('Stimme', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
         const Text('Wie gut versteht keyspot dich, und wie spricht es zurück?', style: mutedStyle),
+        const SizedBox(height: 12),
+        NeonPanel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Expanded(child: Text('STIMM KONSOLE', style: kicker)),
+              LivePill(
+                text: s.listening ? 'hört zu' : 'bereit',
+                icon: s.listening ? Icons.graphic_eq_rounded : Icons.power_settings_new_rounded,
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Equalizer(active: s.listening),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: GaugeMeter(
+                  value: r?.percent ?? 0,
+                  label: r == null ? 'Noch kein Stimmtest' : 'Zuletzt erkannt',
+                  width: 150,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _stat(Icons.hearing_rounded, 'Erkennung', s.server.available ? 'Whisper am PC' : s.voice.sttAvailable ? 'auf dem Handy' : 'simuliert',
+                      s.server.available || s.voice.sttAvailable),
+                  _stat(Icons.record_voice_over_rounded, 'Vorlesen', s.readAloud ? 'an' : 'aus', s.readAloud),
+                  _stat(Icons.speed_rounded, 'Tempo', '${(s.speechRate * 2).toStringAsFixed(1)} x', true),
+                  _stat(Icons.lock_rounded, 'Ton gespeichert', 'nie', true),
+                ]),
+              ),
+            ]),
+          ]),
+        ),
         const SizedBox(height: 12),
         Panel(
           child: Column(
@@ -153,7 +189,27 @@ class VoiceScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Tempo beim Vorlesen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              Row(children: [
+                const Expanded(child: Text('Tempo beim Vorlesen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                Text('${(s.speechRate * 2).toStringAsFixed(1)} x', style: const TextStyle(color: Ks.lime, fontWeight: FontWeight.w900, fontSize: 18)),
+              ]),
+              const SizedBox(height: 8),
+              SegmentedButton<double>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: Ks.lime,
+                  selectedForegroundColor: Ks.navy,
+                  foregroundColor: Ks.soft,
+                  side: const BorderSide(color: Ks.line),
+                ),
+                segments: const [
+                  ButtonSegment(value: 0.35, label: Text('Ruhig')),
+                  ButtonSegment(value: 0.5, label: Text('Normal')),
+                  ButtonSegment(value: 0.65, label: Text('Zügig')),
+                ],
+                selected: {[0.35, 0.5, 0.65].reduce((a, b) => (a - s.speechRate).abs() < (b - s.speechRate).abs() ? a : b)},
+                onSelectionChanged: (v) => s.setRate(v.first),
+              ),
               Slider(
                 value: s.speechRate,
                 min: 0.3,
@@ -182,4 +238,14 @@ class VoiceScreen extends StatelessWidget {
       ],
     );
   }
+
+  Widget _stat(IconData icon, String label, String value, bool ok) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(children: [
+          Icon(icon, size: 16, color: ok ? Ks.lime : Ks.warn),
+          const SizedBox(width: 6),
+          Expanded(child: Text(label, style: const TextStyle(color: Ks.muted, fontSize: 11))),
+          Text(value, style: TextStyle(color: ok ? Colors.white : Ks.warn, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]),
+      );
 }
