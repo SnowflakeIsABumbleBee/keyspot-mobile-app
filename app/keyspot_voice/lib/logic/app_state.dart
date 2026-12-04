@@ -18,6 +18,18 @@ import 'offer.dart';
 import 'package_qa.dart';
 import 'question_log.dart';
 
+/// Wie viel die App zeigt. Einfach ist der Standard: nur das Nötigste,
+/// alles Weitere liegt in aufklappbaren Abschnitten.
+enum Detail {
+  easy('Einfach', 'Nur das Wichtigste. Grafiken und Extras sind eingeklappt.'),
+  normal('Ausgewogen', 'Alle Abschnitte sichtbar, Details zum Aufklappen.'),
+  profi('Alles', 'Alle Grafiken und Werkzeuge sind gleich offen.');
+
+  const Detail(this.label, this.explain);
+  final String label;
+  final String explain;
+}
+
 /// Stufen vom Fund bis zum Angebot.
 enum TenderStage {
   gefunden('Gefunden'),
@@ -120,6 +132,28 @@ class AppState extends ChangeNotifier {
   int cardIndex = 0;
   DistributionPlan? pending;
 
+  /// Ansicht, beim ersten Start über drei Fragen gewählt.
+  Detail detail = Detail.easy;
+
+  /// true, sobald die Einstiegsfragen beantwortet oder übersprungen sind.
+  bool onboarded = false;
+
+  void setDetail(Detail d) {
+    detail = d;
+    notifyListeners();
+  }
+
+  void finishOnboarding(Detail d) {
+    detail = d;
+    onboarded = true;
+    notifyListeners();
+  }
+
+  void restartOnboarding() {
+    onboarded = false;
+    notifyListeners();
+  }
+
   final Set<String> saved = {};
   final List<SentItem> sent = [];
   final List<String> history = [];
@@ -187,6 +221,8 @@ class AppState extends ChangeNotifier {
   /// Alles, was die App sich merkt und mit dem PC austauscht.
   Map<String, Object?> snapshot() => {
         'version': 1,
+        'ansicht': detail.name,
+        'eingerichtet': onboarded,
         'gemerkt': saved.toList(),
         'verteilt': [
           for (final e in sent)
@@ -209,6 +245,8 @@ class AppState extends ChangeNotifier {
 
   void _restore(Map<String, dynamic> d) {
     try {
+      detail = Detail.values.firstWhere((x) => x.name == d['ansicht'], orElse: () => Detail.easy);
+      onboarded = d['eingerichtet'] == true;
       saved
         ..clear()
         ..addAll([for (final x in (d['gemerkt'] as List? ?? const [])) '$x']);
@@ -658,6 +696,8 @@ class AppState extends ChangeNotifier {
     await stopSpeaking();
     session = null;
     signInError = null;
+    onboarded = false;
+    detail = Detail.easy;
     tab = 0;
     driveMode = false;
     listening = false;

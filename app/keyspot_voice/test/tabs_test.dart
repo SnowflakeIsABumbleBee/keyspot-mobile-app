@@ -19,6 +19,8 @@ void main() {
       await tester.pump();
       state.signIn('', '');
       await tester.pumpAndSettle();
+      state.finishOnboarding(Detail.profi);
+      await tester.pumpAndSettle();
       if (vomPc) {
         // Erfundenes Paket, ein Termin ohne Datum wie „nach Vereinbarung“.
         state.package = PcPackage.fromPc({

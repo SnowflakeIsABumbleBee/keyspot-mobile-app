@@ -6,6 +6,7 @@ import '../logic/offer.dart';
 import '../logic/package_qa.dart';
 import '../theme.dart';
 import '../widgets/fx.dart';
+import '../widgets/detail.dart';
 import '../widgets/fx2.dart';
 import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
@@ -38,9 +39,7 @@ class OfferScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
-          const Text('Angebot', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-          Text(t?.title ?? '', style: mutedStyle),
-          const SizedBox(height: 14),
+          ScreenHeader(title: 'Angebot', what: t == null ? 'Hier steuerst du dein Angebot bis zur Abgabe.' : 'Dein Angebot für ${AppState.shortTitle(t)}. Was fehlt noch, und bis wann?'),
           GlassPanel(
             child: Row(children: [
               SizedBox(
@@ -81,37 +80,13 @@ class OfferScreen extends StatelessWidget {
               ),
             ]),
           ),
-          const SizedBox(height: 12),
-          _phases(o),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 40,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final c in _commands)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: const Icon(Icons.mic_none_rounded, size: 16, color: Ks.lime),
-                    label: Text(c),
-                    labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
-                    backgroundColor: Ks.card,
-                    side: const BorderSide(color: Ks.line),
-                    shape: const StadiumBorder(),
-                    onPressed: () => state.handle(c),
-                  ),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 18),
-          _termine(state.package),
           const SizedBox(height: 14),
-          _vertrag(state.package),
-          const SizedBox(height: 14),
-          _goNoGo(o),
-          const SizedBox(height: 14),
-          _calculation(context, o),
+          // Das Wichtigste zuerst: was ist zu tun.
+          const Text('DAS IST NOCH ZU TUN', style: kicker),
+          const SizedBox(height: 2),
+          const Text('Tippe einen Posten an, um ihn abzuhaken oder weiterzugeben.', style: TextStyle(color: Ks.muted, fontSize: 13)),
           for (final g in o.groups) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Text(g.toUpperCase(), style: kicker),
             const SizedBox(height: 6),
             for (final (i, item) in o.items.where((x) => x.group == g).indexed)
@@ -127,10 +102,85 @@ class OfferScreen extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 18),
-          _board(o),
-          const SizedBox(height: 14),
-          _gantt(o),
-          const SizedBox(height: 14),
+          const Text('MEHR WISSEN', style: kicker),
+          const SizedBox(height: 2),
+          const Text('Aufklappen, wenn du es brauchst.', style: TextStyle(color: Ks.muted, fontSize: 13)),
+          const SizedBox(height: 8),
+          DetailSection(
+            state: state,
+            icon: Icons.event_rounded,
+            title: 'Fristen',
+            hint: 'Alle Termine, die der PC im Paket gefunden hat',
+            open: true,
+            child: _termine(state.package),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.gavel_rounded,
+            title: 'Vertrag auf einen Blick',
+            hint: 'Strafe, Bürgschaft, Zahlungsziel gegen eure Grenzen',
+            child: _vertrag(state.package),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.record_voice_over_rounded,
+            title: 'Sprachbefehle zum Antippen',
+            hint: 'Beispiele, was du der App sagen kannst',
+            onlyFrom: Detail.normal,
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in _commands)
+                ActionChip(
+                  avatar: const Icon(Icons.mic_none_rounded, size: 16, color: Ks.lime),
+                  label: Text(c),
+                  labelStyle: const TextStyle(color: Ks.soft, fontSize: 13),
+                  backgroundColor: Ks.navy,
+                  side: const BorderSide(color: Ks.line),
+                  shape: const StadiumBorder(),
+                  onPressed: () => state.handle(c),
+                ),
+            ]),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.timeline_rounded,
+            title: 'Phasen und Countdown',
+            hint: 'Wo das Angebot steht und wie viel Zeit bleibt',
+            onlyFrom: Detail.normal,
+            child: _phases(o),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.radar_rounded,
+            title: 'Mitbieten oder nicht',
+            hint: 'Go oder No Go aus sechs Kriterien',
+            onlyFrom: Detail.normal,
+            child: _goNoGo(o),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.calculate_rounded,
+            title: 'Kalkulation',
+            hint: 'Angebotssumme, Kosten und Marge',
+            onlyFrom: Detail.normal,
+            child: Builder(builder: (context) => _calculation(context, o)),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.view_kanban_rounded,
+            title: 'Aufgaben Brett',
+            hint: 'Posten nach Status verschieben',
+            onlyFrom: Detail.profi,
+            child: _board(o),
+          ),
+          DetailSection(
+            state: state,
+            icon: Icons.view_timeline_rounded,
+            title: 'Zeitplan',
+            hint: 'Wer macht was bis wann',
+            onlyFrom: Detail.profi,
+            child: _gantt(o),
+          ),
+          const SizedBox(height: 6),
           _finish(context, o),
           const SizedBox(height: 70),
         ],

@@ -41,6 +41,44 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 20),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('ANSICHT', style: TextStyle(color: Ks.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                  const SizedBox(height: 4),
+                  const Text('Wie viel die App auf einmal zeigt.', style: TextStyle(color: Ks.soft, fontSize: 13)),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<Detail>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        selectedBackgroundColor: Ks.lime,
+                        selectedForegroundColor: Ks.navy,
+                        foregroundColor: Ks.soft,
+                        side: const BorderSide(color: Ks.line),
+                      ),
+                      segments: [for (final d in Detail.values) ButtonSegment(value: d, label: Text(d.label))],
+                      selected: {state.detail},
+                      onSelectionChanged: (v) => state.setDetail(v.first),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(state.detail.explain, style: const TextStyle(color: Ks.muted, fontSize: 12, height: 1.35)),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        state.restartOnboarding();
+                      },
+                      icon: const Icon(Icons.quiz_outlined, size: 18),
+                      label: const Text('Einstiegsfragen nochmal beantworten'),
+                      style: TextButton.styleFrom(foregroundColor: Ks.lime, padding: EdgeInsets.zero),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   _row('Firma', p.company),
                   _row('Angemeldet über', p.viaMicrosoft ? 'Microsoft' : 'E-Mail und Passwort'),
                   _row('Verbindung', 'keyspot, simuliert'),

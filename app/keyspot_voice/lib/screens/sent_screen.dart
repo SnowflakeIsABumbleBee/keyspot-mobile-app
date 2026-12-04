@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/detail.dart';
 import '../widgets/fx.dart';
 import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
@@ -28,14 +29,11 @@ class _SentScreenState extends State<SentScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        Row(children: [
-          const Expanded(
-            child: Text('Verteilt', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-          ),
-          if (people.isNotEmpty) AvatarStack(people),
-        ]),
-        const Text('Was du per Sprache verteilt hast. Im Prototyp geht nichts raus.', style: mutedStyle),
-        const SizedBox(height: 16),
+        ScreenHeader(
+          title: 'Verteilt',
+          what: 'Wer welche Aufgabe von dir bekommen hat. Tippe eine Person an, um nur ihre zu sehen. Im Prototyp geht nichts raus.',
+          trailing: people.isEmpty ? null : AvatarStack(people),
+        ),
         if (state.sent.isEmpty)
           GlassPanel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -55,14 +53,14 @@ class _SentScreenState extends State<SentScreen> {
         else ...[
           _recipients(),
           const SizedBox(height: 14),
-          GlassPanel(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('WAS WOHIN GING', style: kicker),
-              const SizedBox(height: 10),
-              SankeyFlow(links: _flows()),
-            ]),
+          DetailSection(
+            state: widget.state,
+            icon: Icons.account_tree_rounded,
+            title: 'Was wohin ging',
+            hint: 'Ausschreibung, Thema und Person als Fluss',
+            onlyFrom: Detail.normal,
+            child: SankeyFlow(links: _flows()),
           ),
-          const SizedBox(height: 14),
           // Zeitleiste: jede Aufgabe ein Punkt, verbunden durch eine Linie.
           if (_person != null)
             Padding(

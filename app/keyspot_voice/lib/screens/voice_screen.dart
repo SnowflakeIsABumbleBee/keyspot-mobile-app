@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/detail.dart';
 import '../widgets/fx2.dart';
 import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
@@ -20,133 +21,7 @@ class VoiceScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
-        const Text('Stimme', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-        const Text('Wie gut versteht keyspot dich, und wie spricht es zurück?', style: mutedStyle),
-        const SizedBox(height: 12),
-        NeonPanel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Expanded(child: Text('STIMM KONSOLE', style: kicker)),
-              LivePill(
-                text: s.listening ? 'hört zu' : 'bereit',
-                icon: s.listening ? Icons.graphic_eq_rounded : Icons.power_settings_new_rounded,
-              ),
-            ]),
-            const SizedBox(height: 12),
-            Equalizer(active: s.listening),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: Column(children: [
-                  GaugeMeter(value: r?.percent ?? 0, label: '', width: 150),
-                  const SizedBox(height: 4),
-                  Text(r == null ? 'Noch kein Stimmtest' : 'Zuletzt erkannt',
-                      style: const TextStyle(color: Ks.muted, fontSize: 11)),
-                ]),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _stat(Icons.hearing_rounded, 'Erkennung', s.server.available ? 'Whisper am PC' : s.voice.sttAvailable ? 'auf dem Handy' : 'simuliert',
-                      s.server.available || s.voice.sttAvailable),
-                  _stat(Icons.record_voice_over_rounded, 'Vorlesen', s.readAloud ? 'an' : 'aus', s.readAloud),
-                  _stat(Icons.speed_rounded, 'Tempo', '${(s.speechRate * 2).toStringAsFixed(1)} x', true),
-                  _stat(Icons.lock_rounded, 'Ton gespeichert', 'nie', true),
-                ]),
-              ),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text('Stimmtest mit keyspot Begriffen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  Tag(s.voice.sttAvailable ? 'echt' : 'simuliert', ok: s.voice.sttAvailable),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Lies den Satz vor. Grün wurde erkannt, rot nicht. Was rot ist, kommt ins eigene Wörterbuch. Das bringt mehr als Stimmtraining.',
-                style: TextStyle(color: Ks.soft, fontSize: 13),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(12)),
-                child: r == null
-                    ? Text(sentence, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))
-                    : Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          for (var i = 0; i < r.words.length; i++)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: (r.recognized[i] ? Ks.lime : Ks.red).withValues(alpha: r.recognized[i] ? 0.18 : 0.28),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(r.words[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 6),
-              Text('Erkannt: ${s.trainingHeard.isEmpty ? '…' : s.trainingHeard}', style: const TextStyle(color: Ks.muted, fontSize: 12)),
-              if (r != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${r.percent} %',
-                      style: const TextStyle(color: Ks.lime, fontSize: 28, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        r.missed.isEmpty ? 'Alles erkannt' : 'Fürs Wörterbuch: ${r.missed.take(4).join(', ')}',
-                        style: const TextStyle(color: Ks.soft, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: s.pressTraining,
-                      style: FilledButton.styleFrom(backgroundColor: Ks.lime, foregroundColor: Ks.navy),
-                      child: Text(s.listening && s.trainingMode ? 'Fertig' : 'Satz vorsprechen'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: s.nextTraining,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Ks.line),
-                      ),
-                      child: const Text('Nächster Satz'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        const ScreenHeader(title: 'Stimme', what: 'Soll keyspot vorlesen, und wie schnell? Hier stellst du es ein.'),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Material(
@@ -235,6 +110,142 @@ class VoiceScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        DetailSection(
+          state: s,
+          icon: Icons.spellcheck_rounded,
+          title: 'Stimmtest',
+          hint: 'Prüfen, ob keyspot deine Fachbegriffe versteht',
+          child: Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Stimmtest mit keyspot Begriffen', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Tag(s.voice.sttAvailable ? 'echt' : 'simuliert', ok: s.voice.sttAvailable),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Lies den Satz vor. Grün wurde erkannt, rot nicht. Was rot ist, kommt ins eigene Wörterbuch. Das bringt mehr als Stimmtraining.',
+                style: TextStyle(color: Ks.soft, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(12)),
+                child: r == null
+                    ? Text(sentence, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))
+                    : Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (var i = 0; i < r.words.length; i++)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: (r.recognized[i] ? Ks.lime : Ks.red).withValues(alpha: r.recognized[i] ? 0.18 : 0.28),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(r.words[i], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                            ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 6),
+              Text('Erkannt: ${s.trainingHeard.isEmpty ? '…' : s.trainingHeard}', style: const TextStyle(color: Ks.muted, fontSize: 12)),
+              if (r != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${r.percent} %',
+                      style: const TextStyle(color: Ks.lime, fontSize: 28, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        r.missed.isEmpty ? 'Alles erkannt' : 'Fürs Wörterbuch: ${r.missed.take(4).join(', ')}',
+                        style: const TextStyle(color: Ks.soft, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: s.pressTraining,
+                      style: FilledButton.styleFrom(backgroundColor: Ks.lime, foregroundColor: Ks.navy),
+                      child: Text(s.listening && s.trainingMode ? 'Fertig' : 'Satz vorsprechen'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: s.nextTraining,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Ks.line),
+                      ),
+                      child: const Text('Nächster Satz'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        ),
+        DetailSection(
+          state: s,
+          icon: Icons.tune_rounded,
+          title: 'Stimm Konsole',
+          hint: 'Technik im Blick: Erkennung, Tempo, Datenschutz',
+          onlyFrom: Detail.normal,
+          child: NeonPanel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Expanded(child: Text('STIMM KONSOLE', style: kicker)),
+              LivePill(
+                text: s.listening ? 'hört zu' : 'bereit',
+                icon: s.listening ? Icons.graphic_eq_rounded : Icons.power_settings_new_rounded,
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Equalizer(active: s.listening),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: Column(children: [
+                  GaugeMeter(value: r?.percent ?? 0, label: '', width: 150),
+                  const SizedBox(height: 4),
+                  Text(r == null ? 'Noch kein Stimmtest' : 'Zuletzt erkannt',
+                      style: const TextStyle(color: Ks.muted, fontSize: 11)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _stat(Icons.hearing_rounded, 'Erkennung', s.server.available ? 'Whisper am PC' : s.voice.sttAvailable ? 'auf dem Handy' : 'simuliert',
+                      s.server.available || s.voice.sttAvailable),
+                  _stat(Icons.record_voice_over_rounded, 'Vorlesen', s.readAloud ? 'an' : 'aus', s.readAloud),
+                  _stat(Icons.speed_rounded, 'Tempo', '${(s.speechRate * 2).toStringAsFixed(1)} x', true),
+                  _stat(Icons.lock_rounded, 'Ton gespeichert', 'nie', true),
+                ]),
+              ),
+            ]),
+          ]),
+        ),
         ),
       ],
     );

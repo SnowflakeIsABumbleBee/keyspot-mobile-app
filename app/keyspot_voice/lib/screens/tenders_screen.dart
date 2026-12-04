@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/demo_data.dart';
 import '../logic/app_state.dart';
 import '../theme.dart';
+import '../widgets/detail.dart';
 import '../widgets/fx.dart';
 import '../widgets/viz.dart';
 import '../widgets/widgets.dart';
@@ -78,9 +79,12 @@ class _TendersScreenState extends State<TendersScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           children: [
-            const Text('Ausschreibungen', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-            const Text('Wischen: rechts merken, links verteilen. Ziehen zum Aktualisieren.', style: mutedStyle),
-            const SizedBox(height: 14),
+            ScreenHeader(
+              title: 'Treffer',
+              what: s.detail == Detail.easy
+                  ? 'Ausschreibungen, die keyspot für euch gefunden hat. Antippen für Details.'
+                  : 'Ausschreibungen, die keyspot gefunden hat. Wischen: rechts merken, links verteilen.',
+            ),
             // Suchleiste (Material 3 SearchBar)
             SearchBar(
               hintText: 'Suchen nach Titel, Auftraggeber, Plattform',
@@ -143,21 +147,33 @@ class _TendersScreenState extends State<TendersScreen> {
                 ),
             ],
             if (_query.isEmpty) ...[
-              const SizedBox(height: 18),
-              _overview(context, s),
-              const SizedBox(height: 18),
-              const Text('TOP PASSUNG', style: kicker),
-              const SizedBox(height: 8),
-              // Karussell (Material 3 CarouselView)
-              SizedBox(
-                height: 168,
-                child: CarouselView(
-                  itemExtent: 270,
-                  shrinkExtent: 180,
-                  backgroundColor: Ks.petrol,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                  onTap: (i) => _details(context, top[i]),
-                  children: [for (final t in top.take(4)) _hero(t)],
+              const SizedBox(height: 14),
+              _stageChips(s),
+              const SizedBox(height: 12),
+              DetailSection(
+                state: s,
+                icon: Icons.bubble_chart_rounded,
+                title: 'Überblick als Grafik',
+                hint: 'Wie weit sind die Ausschreibungen, antippbar',
+                onlyFrom: Detail.normal,
+                child: _overview(context, s),
+              ),
+              DetailSection(
+                state: s,
+                icon: Icons.star_rounded,
+                title: 'Top Passung',
+                hint: 'Die vier Ausschreibungen, die am besten passen',
+                onlyFrom: Detail.profi,
+                child: SizedBox(
+                  height: 168,
+                  child: CarouselView(
+                    itemExtent: 270,
+                    shrinkExtent: 180,
+                    backgroundColor: Ks.petrol,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                    onTap: (i) => _details(context, top[i]),
+                    children: [for (final t in top.take(4)) _hero(t)],
+                  ),
                 ),
               ),
             ],
@@ -210,6 +226,33 @@ class _TendersScreenState extends State<TendersScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Einfache Filter nach Stufe, für alle Ansichten. Zahlen wie im Überblick.
+  Widget _stageChips(AppState s) {
+    final count = {for (final st in TenderStage.values) st: allTenders.where((t) => s.stageOf(t) == st).length};
+    Widget chip(String label, int n, Color c, bool sel, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            selected: sel,
+            showCheckmark: false,
+            avatar: CircleAvatar(backgroundColor: c, radius: 5),
+            label: Text('$label $n'),
+            labelStyle: TextStyle(color: sel ? Ks.navy : Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+            selectedColor: Ks.lime,
+            backgroundColor: Ks.card,
+            side: BorderSide(color: sel ? Ks.lime : Ks.line),
+            onSelected: (_) => onTap(),
+          ),
+        );
+    return SizedBox(
+      height: 40,
+      child: ListView(scrollDirection: Axis.horizontal, children: [
+        chip('Alle', allTenders.length, Colors.white, _stage == null, () => setState(() => _stage = null)),
+        for (final st in TenderStage.values)
+          chip(st.label, count[st]!, stageColor[st]!, _stage == st, () => _stage == st ? setState(() => _stage = null) : _openStage(st)),
+      ]),
     );
   }
 

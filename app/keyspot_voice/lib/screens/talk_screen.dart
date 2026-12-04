@@ -86,7 +86,8 @@ class _TalkScreenState extends State<TalkScreen> {
                 _statusRow(),
                 const SizedBox(height: 14),
                 Text(_greeting, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-                const Text('Was soll ich für dich vorbereiten?', style: TextStyle(color: Ks.muted, fontSize: 15)),
+                const Text('Tippe auf den Kreis und sag, was du brauchst. Zum Beispiel: Was ist heute dringend?',
+                    style: TextStyle(color: Ks.soft, fontSize: 15, height: 1.35)),
               ],
               Center(
                 child: LivePill(
@@ -754,11 +755,13 @@ class _TalkScreenState extends State<TalkScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _bento(),
-        const SizedBox(height: 12),
-        Marquee(items: [
-          for (final t in (allTenders.toList()..sort((a, b) => a.daysLeft.compareTo(b.daysLeft))).take(5))
-            '${t.title.split(',').first}: noch ${t.daysLeft} Tage',
-        ]),
+        if (s.detail != Detail.easy) ...[
+          const SizedBox(height: 12),
+          Marquee(items: [
+            for (final t in (allTenders.toList()..sort((a, b) => a.daysLeft.compareTo(b.daysLeft))).take(5))
+              '${t.title.split(',').first}: noch ${t.daysLeft} Tage',
+          ]),
+        ],
         if (s.log.frequent().isNotEmpty) ...[
           const SizedBox(height: 14),
           _frequent(),

@@ -6,6 +6,7 @@ import 'data/demo_data.dart';
 import 'logic/app_state.dart';
 import 'screens/login_screen.dart';
 import 'screens/offer_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/sent_screen.dart';
 import 'screens/talk_screen.dart';
@@ -62,7 +63,9 @@ class _KeyspotVoiceAppState extends State<KeyspotVoiceApp> {
         listenable: widget.state,
         builder: (context, _) => widget.state.session == null
             ? LoginScreen(state: widget.state)
-            : HomeShell(state: widget.state),
+            : !widget.state.onboarded
+                ? OnboardingScreen(state: widget.state)
+                : HomeShell(state: widget.state),
       ),
     );
   }

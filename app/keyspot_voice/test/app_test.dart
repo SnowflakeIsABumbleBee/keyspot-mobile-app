@@ -29,6 +29,9 @@ void main() {
     await tester.tap(find.text('Anmelden').last);
     await tester.pumpAndSettle();
     expect(state.session?.name, 'Vika Test');
+    expect(find.text('Wie vertraut bist du mit Apps?'), findsOneWidget);
+    state.finishOnboarding(Detail.profi);
+    await tester.pumpAndSettle();
 
     state.handle('Bereite mich auf mein nächstes Meeting vor');
     await tester.pumpAndSettle();
@@ -51,6 +54,8 @@ void main() {
     await state.init();
     state.signInWithMicrosoft();
     await tester.pumpAndSettle();
+    state.finishOnboarding(Detail.profi);
+    await tester.pumpAndSettle();
     state.handle('Schick die Haftung an Recht');
     state.confirmSend();
     await tester.pumpAndSettle();
@@ -59,6 +64,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Demo Nutzerin'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.byIcon(Icons.logout_rounded), 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.logout_rounded));
     await tester.pumpAndSettle();
     expect(state.session, isNull);
