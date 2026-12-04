@@ -58,6 +58,17 @@ class _KeyspotVoiceAppState extends State<KeyspotVoiceApp> {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       scaffoldMessengerKey: _messenger,
+      // Große Schrift aus dem Profil, zusätzlich zur Einstellung des Handys.
+      builder: (context, child) => ListenableBuilder(
+        listenable: widget.state,
+        builder: (context, _) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(textScaler: widget.state.bigText ? TextScaler.linear(mq.textScaler.scale(1) * 1.2) : mq.textScaler),
+            child: child!,
+          );
+        },
+      ),
       // Ohne Anmeldung kommt man nicht in die App.
       home: ListenableBuilder(
         listenable: widget.state,

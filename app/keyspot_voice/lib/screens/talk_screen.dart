@@ -83,8 +83,11 @@ class _TalkScreenState extends State<TalkScreen> {
             padding: EdgeInsets.fromLTRB(20, 0, 20, s.driveMode ? 24 : 110),
             children: [
               if (!s.driveMode) ...[
-                _statusRow(),
-                const SizedBox(height: 14),
+                if (s.detail != Detail.easy) ...[
+                  _statusRow(),
+                  const SizedBox(height: 14),
+                ] else
+                  const SizedBox(height: 8),
                 Text(_greeting, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
                 const Text('Tippe auf den Kreis und sag, was du brauchst. Zum Beispiel: Was ist heute dringend?',
                     style: TextStyle(color: Ks.soft, fontSize: 15, height: 1.35)),

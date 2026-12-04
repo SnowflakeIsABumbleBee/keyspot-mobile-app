@@ -339,6 +339,21 @@ class OfferScreen extends StatelessWidget {
         if (p.fromPc)
           const Text('Das Paket, das gerade in der keyspot Software am PC offen ist. Fragen dazu beantwortet die App auch offline.',
               style: TextStyle(color: Ks.muted, fontSize: 12)),
+        if (p.fromPc && state.offer.tender != null && !p.name.toLowerCase().contains(AppState.shortTitle(state.offer.tender!).split(' ').last.toLowerCase()))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.info_outline_rounded, color: Ks.warn, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Achtung: Das ist ein anderes Paket als dein Angebot ${AppState.shortTitle(state.offer.tender!)}. '
+                  'Dessen Abgabe ist am ${state.offer.tender!.deadline}.',
+                  style: const TextStyle(color: Ks.warn, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ]),
+          ),
         const SizedBox(height: 12),
         for (final (i, f) in list.indexed)
           IntrinsicHeight(
@@ -469,12 +484,26 @@ class OfferScreen extends StatelessWidget {
     return [const Divider(color: Ks.line), const Text('SOLL UND IST, DER STRICH IST EURE GRENZE', style: kicker), ...out, const SizedBox(height: 6)];
   }
 
-  Widget _source(String s) => Container(
-        margin: const EdgeInsets.only(left: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Ks.line)),
-        child: Text(s, style: const TextStyle(color: Ks.blue, fontSize: 11, fontWeight: FontWeight.w600)),
-      );
+  /// Fundstelle, lesbar statt Kürzel. Antippen sagt, wo es steht.
+  Widget _source(String s) {
+    final m = RegExp(r'^(.+?) S\. ?(\d+)').firstMatch(s);
+    final label = m == null ? s : '${m[1]}, Seite ${m[2]}';
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => state.toast('Fundstelle: $label. Am PC öffnet keyspot genau diese Stelle im Dokument.'),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Ks.line)),
+            child: Text(label, style: const TextStyle(color: Ks.blue, fontSize: 11, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, decorationColor: Ks.blue)),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _goNoGo(Offer o) {
     final s = o.goScores;

@@ -62,6 +62,19 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(state.detail.explain, style: const TextStyle(color: Ks.muted, fontSize: 12, height: 1.35)),
+                  const Divider(color: Ks.line, height: 20),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: state.bigText,
+                      onChanged: state.setBigText,
+                      activeThumbColor: Ks.navy,
+                      activeTrackColor: Ks.lime,
+                      title: const Text('Große Schrift', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: const Text('Alle Texte etwas größer, gut im Auto und für müde Augen.', style: TextStyle(color: Ks.muted, fontSize: 12)),
+                    ),
+                  ),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -85,7 +98,7 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   const Text('ROLLEN', style: TextStyle(color: Ks.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
                   const SizedBox(height: 6),
-                  Wrap(spacing: 6, runSpacing: 6, children: [for (final r in p.roles) Tag(r, ok: true)]),
+                  Wrap(spacing: 6, runSpacing: 6, children: [for (final r in p.roles) Tag(_roleName(r), ok: true)]),
                   const SizedBox(height: 12),
                   const Text('FREIGESCHALTET', style: TextStyle(color: Ks.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
                   const SizedBox(height: 6),
@@ -130,6 +143,14 @@ class ProfileScreen extends StatelessWidget {
       },
     );
   }
+
+  /// Rollennamen aus keyspot in Alltagssprache.
+  static String _roleName(String r) => switch (r.toLowerCase()) {
+        'raguser' => 'Fragen an Dokumente',
+        'user' => 'Nutzer',
+        'admin' => 'Verwaltung',
+        _ => r,
+      };
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: 10),

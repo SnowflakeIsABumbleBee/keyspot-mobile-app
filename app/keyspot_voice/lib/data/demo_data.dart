@@ -149,7 +149,7 @@ const tenders = <Tender>[
     portal: 'Deutsches Ausschreibungsblatt',
     deadline: '08.01.2027',
     daysLeft: 36,
-    value: 'nicht genannt',
+    value: 'Wert nicht genannt',
     score: 58,
     why: 'Nur Teil Elektrotechnik passt, Bauleistung überwiegt.',
     source: 'ITT S. 1',

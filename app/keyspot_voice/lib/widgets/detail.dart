@@ -41,9 +41,7 @@ class DetailSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Ks.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Ks.line)),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -51,7 +49,12 @@ class DetailSection extends StatelessWidget {
             initiallyExpanded: expanded,
             onExpansionChanged: (_) => HapticFeedback.selectionClick(),
             tilePadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            childrenPadding: const EdgeInsets.fromLTRB(0, 4, 0, 0),
+            backgroundColor: Colors.transparent,
+            collapsedBackgroundColor: Ks.card,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Ks.line)),
+            collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Ks.line)),
+            clipBehavior: Clip.antiAlias,
             iconColor: Ks.lime,
             collapsedIconColor: Ks.soft,
             leading: Container(

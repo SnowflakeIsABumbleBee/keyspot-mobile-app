@@ -502,7 +502,7 @@ class CountdownChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.timer_outlined, size: 14, color: c),
         const SizedBox(width: 4),
-        Text('$days T $hours h', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+        Text(days >= 2 ? '$days Tage' : days == 1 ? '1 Tag $hours Std.' : '$hours Std.', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
       ]),
     );
   }

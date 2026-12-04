@@ -143,6 +143,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Größere Schrift für alle, die schlecht sehen oder das Handy im Halter haben.
+  bool bigText = false;
+
+  void setBigText(bool v) {
+    bigText = v;
+    notifyListeners();
+  }
+
   void finishOnboarding(Detail d) {
     detail = d;
     onboarded = true;
@@ -223,6 +231,7 @@ class AppState extends ChangeNotifier {
         'version': 1,
         'ansicht': detail.name,
         'eingerichtet': onboarded,
+        'grosse_schrift': bigText,
         'gemerkt': saved.toList(),
         'verteilt': [
           for (final e in sent)
@@ -247,6 +256,7 @@ class AppState extends ChangeNotifier {
     try {
       detail = Detail.values.firstWhere((x) => x.name == d['ansicht'], orElse: () => Detail.easy);
       onboarded = d['eingerichtet'] == true;
+      bigText = d['grosse_schrift'] == true;
       saved
         ..clear()
         ..addAll([for (final x in (d['gemerkt'] as List? ?? const [])) '$x']);

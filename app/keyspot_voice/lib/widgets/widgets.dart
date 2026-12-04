@@ -250,7 +250,15 @@ class ScoreRing extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, v, _) => CustomPaint(
           painter: _RingPainter(v, color),
-          child: Center(child: Text('${(v * 100).round()}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+          child: Center(
+            child: Semantics(
+              label: 'Passung ${(v * 100).round()} von 100',
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${(v * 100).round()}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, height: 1)),
+                if (size >= 52) const Text('Passung', style: TextStyle(color: Ks.muted, fontSize: 8, height: 1.3)),
+              ]),
+            ),
+          ),
         ),
       ),
     );

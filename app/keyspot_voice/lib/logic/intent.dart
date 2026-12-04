@@ -133,7 +133,7 @@ List<InfoCard> tenderCards() => [
         InfoCard(
           kicker: '${x.score} von 100 · ${x.portal}',
           big: x.title,
-          small: 'Frist ${x.deadline}, ${x.value}.',
+          small: 'Frist ${x.deadline}, ${x.value == 'nicht genannt' ? 'Wert nicht genannt' : x.value}.',
           source: x.source,
           tone: x.score < 60 ? Tone.warn : Tone.normal,
         ),
@@ -169,7 +169,7 @@ List<InfoCard> industryCards(String industry, {String? region}) {
       InfoCard(
         kicker: '${x.score} von 100 · ${x.portal}',
         big: x.title,
-        small: 'Frist ${x.deadline}, ${x.value}. ${x.why}',
+        small: 'Frist ${x.deadline}, ${x.value == 'nicht genannt' ? 'Wert nicht genannt' : x.value}. ${x.why}',
         source: x.source,
         tone: x.score < 65 ? Tone.warn : Tone.normal,
       ),

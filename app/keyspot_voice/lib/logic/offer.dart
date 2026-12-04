@@ -351,6 +351,29 @@ OfferReply? offerCommand(String text, Offer offer) {
     }
   }
 
+  // Was ist dringend: kritische Posten zuerst, dann die nächste Frist überhaupt.
+  if (has(r'dringend|eilig|brennt|was ist (heute )?(wichtig|offen)|was muss ich (heute )?(tun|machen)|zuerst')) {
+    final soon = [...allTenders]..sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    final n = soon.first;
+    return OfferReply([
+      if (offer.critical.isNotEmpty)
+        InfoCard(
+          kicker: 'Dringend, ${offer.critical.length} kritisch',
+          big: offer.critical.first.title,
+          small: [for (final i in offer.critical) '${i.title} bis ${i.due}, ${teamMember(i.owner).name}. ${i.note}'].join(' '),
+          tone: Tone.warn,
+          source: 'Angebot $name',
+        ),
+      InfoCard(
+        kicker: 'Nächste Abgabefrist',
+        big: '${n.title.split(',').first} in ${n.daysLeft} Tagen',
+        small: 'Abgabe ${n.deadline}. Danach $name in ${tender?.daysLeft ?? 0} Tagen.',
+        source: n.portal,
+      ),
+      ..._statusCards(offer).skip(1),
+    ]);
+  }
+
   // Stand und Aufgaben
   if (has(r'(wie weit|stand|status|fortschritt).*angebot|angebot.*(stand|status|fortschritt)|was fehlt|was steht (heute )?an|meine aufgaben|to ?do')) {
     return OfferReply(_statusCards(offer));
