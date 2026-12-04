@@ -226,7 +226,7 @@ class _TendersScreenState extends State<TendersScreen> {
           Row(children: [
             ScoreRing(score: t.score, size: 46),
             const Spacer(),
-            CountdownChip(daysLeft: t.daysLeft),
+            CountdownChip(daysLeft: t.daysLeft, until: t.due),
           ]),
           const Spacer(),
           Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -353,7 +353,7 @@ class _TendersScreenState extends State<TendersScreen> {
           controller: controller,
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
           children: [
-            Row(children: [ScoreRing(score: t.score), const Spacer(), CountdownChip(daysLeft: t.daysLeft)]),
+            Row(children: [ScoreRing(score: t.score), const Spacer(), CountdownChip(daysLeft: t.daysLeft, until: t.due)]),
             const SizedBox(height: 12),
             Text(t.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2)),
             const SizedBox(height: 4),
@@ -427,7 +427,7 @@ class _TenderCard extends StatelessWidget {
             ]),
             const SizedBox(height: 12),
             Row(children: [
-              CountdownChip(daysLeft: t.daysLeft),
+              CountdownChip(daysLeft: t.daysLeft, until: t.due),
               const SizedBox(width: 8),
               Text(t.deadline, style: const TextStyle(color: Ks.soft, fontSize: 12)),
               const Spacer(),

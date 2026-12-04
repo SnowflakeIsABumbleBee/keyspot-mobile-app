@@ -102,7 +102,7 @@ Reply understand(String text, {bool hasPending = false, bool hasCards = false}) 
     return const CardsReply(penaltyCards, 'penalty');
   }
   if (_hasStem(t, ['meeting', 'termin', 'briefing', 'vorbereit', 'besprechung', 'bieterrunde', 'morgen'])) {
-    return const CardsReply(briefingCards, 'brief');
+    return CardsReply(briefingCards, 'brief');
   }
   if (_hasStem(t, ['ausschreib', 'tender', 'neu', 'treffer', 'such', 'heute', 'passend'])) {
     return CardsReply(tenderCards(), 'tenders');

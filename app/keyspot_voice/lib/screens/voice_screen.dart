@@ -37,11 +37,12 @@ class VoiceScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(
-                child: GaugeMeter(
-                  value: r?.percent ?? 0,
-                  label: r == null ? 'Noch kein Stimmtest' : 'Zuletzt erkannt',
-                  width: 150,
-                ),
+                child: Column(children: [
+                  GaugeMeter(value: r?.percent ?? 0, label: '', width: 150),
+                  const SizedBox(height: 4),
+                  Text(r == null ? 'Noch kein Stimmtest' : 'Zuletzt erkannt',
+                      style: const TextStyle(color: Ks.muted, fontSize: 11)),
+                ]),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -220,7 +221,7 @@ class VoiceScreen extends StatelessWidget {
                 onChanged: s.setRate,
               ),
               OutlinedButton(
-                onPressed: () => s.sayNow('Frist fünfzehnter Januar, noch dreiundvierzig Tage. Vertragsstrafe über eurer Grenze.'),
+                onPressed: () => s.sayNow('Frist fünfzehnter Januar, noch ${tenderById('t1')?.daysLeft ?? 0} Tage. Vertragsstrafe über eurer Grenze.'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Ks.line),

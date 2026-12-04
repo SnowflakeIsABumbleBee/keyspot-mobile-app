@@ -480,13 +480,18 @@ class GlassPanel extends StatelessWidget {
 
 /// Countdown Schild: wie viel Zeit bis zur Frist bleibt, farbig nach Dringlichkeit.
 class CountdownChip extends StatelessWidget {
-  const CountdownChip({super.key, required this.daysLeft});
+  const CountdownChip({super.key, required this.daysLeft, this.until});
   final int daysLeft;
+
+  /// Genauer Fristzeitpunkt. Dann stimmen Tage und Stunden mit dem Countdown überein.
+  final DateTime? until;
 
   @override
   Widget build(BuildContext context) {
     final c = daysLeft <= 14 ? Ks.red : daysLeft <= 30 ? Ks.warn : Ks.lime;
-    final hours = (24 - DateTime.now().hour) % 24;
+    final left = until?.difference(DateTime.now());
+    final hours = left == null ? (24 - DateTime.now().hour) % 24 : (left.isNegative ? 0 : left.inHours % 24);
+    final days = left == null ? math.max(0, daysLeft - 1) : (left.isNegative ? 0 : left.inDays);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -497,7 +502,7 @@ class CountdownChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.timer_outlined, size: 14, color: c),
         const SizedBox(width: 4),
-        Text('${math.max(0, daysLeft - 1)} T $hours h', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+        Text('$days T $hours h', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
       ]),
     );
   }

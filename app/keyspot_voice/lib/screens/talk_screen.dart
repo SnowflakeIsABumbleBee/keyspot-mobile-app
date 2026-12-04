@@ -837,7 +837,7 @@ class _TalkScreenState extends State<TalkScreen> {
                   children: [
                     const Text('NÄCHSTE FRIST', style: label),
                     const Spacer(),
-                    CountdownChip(daysLeft: next.first.daysLeft),
+                    CountdownChip(daysLeft: next.first.daysLeft, until: next.first.due),
                     const SizedBox(height: 6),
                     Text(
                       next.first.title,

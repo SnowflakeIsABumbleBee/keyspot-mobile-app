@@ -31,7 +31,7 @@ class Tender {
     required this.buyer,
     required this.portal,
     required this.deadline,
-    required this.daysLeft,
+    required int daysLeft,
     required this.value,
     required this.score,
     required this.why,
@@ -44,7 +44,6 @@ class Tender {
   final String buyer;
   final String portal;
   final String deadline;
-  final int daysLeft;
   final String value;
   final int score;
   final String why;
@@ -52,6 +51,19 @@ class Tender {
 
   /// Bundesland, erfunden passend zum Auftraggeber.
   final String region;
+
+  /// Abgabe am Fristtag um 10:00 Uhr.
+  DateTime get due {
+    final p = deadline.split('.');
+    return DateTime(int.parse(p[2]), int.parse(p[1]), int.parse(p[0]), 10);
+  }
+
+  /// Ganze Tage bis zur Frist, immer aus dem heutigen Datum gerechnet.
+  int get daysLeft {
+    final now = DateTime.now();
+    final d = due;
+    return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  }
 }
 
 class Person {
@@ -247,9 +259,9 @@ const exampleCommands = <String>[
   'Merk dir Nordheide',
 ];
 
-const briefingCards = <InfoCard>[
+List<InfoCard> get briefingCards => <InfoCard>[
   InfoCard(kicker: 'Nächstes Meeting', big: 'Morgen 9:30, Bieterrunde Nordheide', small: 'Mit Einkauf und Technik, 45 Minuten.', source: 'Kalender'),
-  InfoCard(kicker: 'Frist', big: '15. Januar, noch 43 Tage', small: 'Nachtrag 2 hat die Frist um eine Woche verschoben.', source: 'NT2 S. 1'),
+  InfoCard(kicker: 'Frist', big: '15. Januar, noch ${tenderById('t1')?.daysLeft ?? 0} Tage', small: 'Nachtrag 2 hat die Frist um eine Woche verschoben.', source: 'NT2 S. 1'),
   InfoCard(kicker: 'Auftragswert', big: 'Rund 4,2 Millionen Euro', small: 'Geschätzter Wert laut Bekanntmachung.', source: 'VB S. 2'),
   InfoCard(kicker: 'Risiko', big: 'Vertragsstrafe 0,3 % pro Tag', small: 'Deckel 10 %, über eurer Grenze von 5 %.', source: 'Vertrag S. 34', tone: Tone.red),
   InfoCard(kicker: 'Offen', big: '2 Fragen an den Auftraggeber', small: 'Bieterfragen bis 18. Dezember möglich.', source: 'ITT S. 3', tone: Tone.warn),

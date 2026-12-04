@@ -71,7 +71,7 @@ class OfferScreen extends StatelessWidget {
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Row(children: [
-                    if (t != null) CountdownChip(daysLeft: t.daysLeft),
+                    if (t != null) CountdownChip(daysLeft: t.daysLeft, until: t.due),
                     const SizedBox(width: 8),
                     if (o.critical.isNotEmpty) Tag('${o.critical.length} kritisch'),
                   ]),
@@ -157,7 +157,7 @@ class OfferScreen extends StatelessWidget {
   /// Phasen, Countdown im Klappzahlen Stil und Aktivitätsringe je Bereich.
   Widget _phases(Offer o) {
     final t = o.tender;
-    final due = t == null ? null : _date(t.deadline);
+    final due = t?.due;
     final current = state.submitted ? 5 : state.released ? 4 : o.progress >= 0.75 ? 3 : o.progress >= 0.4 ? 2 : 1;
     double share(Set<String> groups) {
       final l = o.items.where((i) => groups.contains(i.group)).toList();
@@ -173,7 +173,7 @@ class OfferScreen extends StatelessWidget {
           const SizedBox(height: 14),
           Text('NOCH BIS ZUR ABGABE, ${t!.deadline}', style: kicker),
           const SizedBox(height: 8),
-          FlipCountdown(until: due.add(const Duration(hours: 10))),
+          FlipCountdown(until: due),
         ],
         const SizedBox(height: 14),
         ActivityRings(rings: [
@@ -286,6 +286,9 @@ class OfferScreen extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        if (p.fromPc)
+          const Text('Das Paket, das gerade in der keyspot Software am PC offen ist. Fragen dazu beantwortet die App auch offline.',
+              style: TextStyle(color: Ks.muted, fontSize: 12)),
         const SizedBox(height: 12),
         for (final (i, f) in list.indexed)
           IntrinsicHeight(
