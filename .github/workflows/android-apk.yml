@@ -10,7 +10,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -37,3 +37,12 @@ jobs:
           name: keyspot-voice-apk
           path: app/keyspot_voice/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+      - run: cp build/app/outputs/flutter-apk/app-release.apk build/keyspot-voice.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: keyspot Voice App ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: Installationsdatei der keyspot Voice App fuer Android. Am Handy keyspot-voice.apk antippen und installieren.
+          files: app/keyspot_voice/build/keyspot-voice.apk
