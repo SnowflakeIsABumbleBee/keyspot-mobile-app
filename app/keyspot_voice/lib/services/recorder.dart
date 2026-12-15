@@ -47,6 +47,13 @@ class Recorder {
   /// Emulator Mikrofon liegen bei etwa -45 dBFS.
   static const double speechDb = -48;
 
+  /// Im Fahrmodus etwas strenger: dann zählt vor allem die nahe Stimme am Handy,
+  /// leisere Gespräche im Raum oder im Auto lösen seltener etwas aus.
+  static const double driveSpeechDb = -42;
+
+  /// Gerade gültige Schwelle, siehe [speechDb] und [driveSpeechDb].
+  double threshold = speechDb;
+
   /// Beendet die Aufnahme: im Weckwort Modus das Segment, sonst [onSilence].
   void _end() {
     final c = _segment;
@@ -128,7 +135,7 @@ class Recorder {
       dropoutSince = null;
       if (db > peakDb) peakDb = db;
       onLevel?.call(((db + 62) / 3.5).clamp(0, 10).toDouble());
-      if (db > speechDb) {
+      if (db > threshold) {
         _lastLoud = now;
         if (now.difference(started) > const Duration(milliseconds: 300)) _heardSpeech = true;
       }

@@ -716,6 +716,7 @@ class AppState extends ChangeNotifier {
     detail = Detail.easy;
     tab = 0;
     driveMode = false;
+    recorder.threshold = Recorder.speechDb;
     listening = false;
     heard = '';
     cards = null;
@@ -741,6 +742,7 @@ class AppState extends ChangeNotifier {
 
   void toggleDrive() {
     driveMode = !driveMode;
+    recorder.threshold = driveMode ? Recorder.driveSpeechDb : Recorder.speechDb;
     if (driveMode) {
       readAloud = true;
       tab = 0;
