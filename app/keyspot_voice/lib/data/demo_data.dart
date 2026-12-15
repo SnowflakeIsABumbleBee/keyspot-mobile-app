@@ -1,6 +1,42 @@
 /// Erfundene Beispieldaten. Keine echten Kunden, Ausschreibungen oder Personen.
 library;
 
+/// Die Demo ist für den 3. Dezember 2026 geschrieben. Alle Termine darin werden
+/// um den Abstand zu heute verschoben, damit die Fristen immer gleich weit in der
+/// Zukunft liegen und nichts veraltet.
+final _writtenFor = DateTime(2026, 12, 3);
+
+/// Tage seit dem 03.12.2026, um die alle Demotermine verschoben werden.
+int get demoShiftDays {
+  final n = DateTime.now();
+  return DateTime(n.year, n.month, n.day).difference(_writtenFor).inDays;
+}
+
+/// Ein Demotermin, geschrieben für den 03.12.2026, verschoben auf heute.
+DateTime demoDay(int year, int month, int day, [int hour = 0, int minute = 0]) =>
+    DateTime(year, month, day + demoShiftDays, hour, minute);
+
+String _two(int v) => v.toString().padLeft(2, '0');
+
+/// TT.MM.JJJJ
+String fmtDate(DateTime d) => '${_two(d.day)}.${_two(d.month)}.${d.year}';
+
+DateTime _parse(String written) {
+  final p = written.split('.');
+  return demoDay(int.parse(p[2]), int.parse(p[1]), int.parse(p[0]));
+}
+
+/// „15.01.2027“, so wie für den 03.12.2026 geschrieben, als heutiges Demodatum.
+String demoDate(String written) => fmtDate(_parse(written));
+
+const _monthNames = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
+/// Wie [demoDate], aber zum Vorlesen: „15. Januar“.
+String demoDateWords(String written) {
+  final d = _parse(written);
+  return '${d.day}. ${_monthNames[d.month - 1]}';
+}
+
 enum Tone { normal, warn, red }
 
 /// Eine Karte mit genau einer Aussage, so wie sie vorgelesen wird.
@@ -30,20 +66,27 @@ class Tender {
     required this.title,
     required this.buyer,
     required this.portal,
-    required this.deadline,
+    required String deadline,
     required int daysLeft,
     required this.value,
     required this.score,
     required this.why,
     required this.source,
     this.region = '',
-  });
+  // Aufrufer schreiben weiter deadline:, gespeichert wird der Rohwert.
+  // ignore: prefer_initializing_formals
+  }) : _deadline = deadline;
 
   final String id;
   final String title;
   final String buyer;
   final String portal;
-  final String deadline;
+
+  /// Frist wie für den 03.12.2026 geschrieben, angezeigt wird [deadline].
+  final String _deadline;
+
+  /// Frist TT.MM.JJJJ, auf heute verschoben (siehe [demoDate]).
+  String get deadline => demoDate(_deadline);
   final String value;
   final int score;
   final String why;
@@ -219,7 +262,7 @@ List<String> Function()? rahmendatenForBot;
 /// Was der keyspot Assistent über die Daten wissen darf, damit er Fragen
 /// wie „Welche Ausschreibungen laufen bis Mitte Januar ab?“ beantworten kann.
 Map<String, Object> botContext() => {
-      'heute': '03.12.2026',
+      'heute': fmtDate(DateTime.now()),
       'ausschreibungen': [
         for (final t in allTenders)
           {
@@ -261,10 +304,10 @@ const exampleCommands = <String>[
 
 List<InfoCard> get briefingCards => <InfoCard>[
   InfoCard(kicker: 'Nächstes Meeting', big: 'Morgen 9:30, Bieterrunde Nordheide', small: 'Mit Einkauf und Technik, 45 Minuten.', source: 'Kalender'),
-  InfoCard(kicker: 'Frist', big: '15. Januar, noch ${tenderById('t1')?.daysLeft ?? 0} Tage', small: 'Nachtrag 2 hat die Frist um eine Woche verschoben.', source: 'NT2 S. 1'),
+  InfoCard(kicker: 'Frist', big: '${demoDateWords('15.01.2027')}, noch ${tenderById('t1')?.daysLeft ?? 0} Tage', small: 'Nachtrag 2 hat die Frist um eine Woche verschoben.', source: 'NT2 S. 1'),
   InfoCard(kicker: 'Auftragswert', big: 'Rund 4,2 Millionen Euro', small: 'Geschätzter Wert laut Bekanntmachung.', source: 'VB S. 2'),
   InfoCard(kicker: 'Risiko', big: 'Vertragsstrafe 0,3 % pro Tag', small: 'Deckel 10 %, über eurer Grenze von 5 %.', source: 'Vertrag S. 34', tone: Tone.red),
-  InfoCard(kicker: 'Offen', big: '2 Fragen an den Auftraggeber', small: 'Bieterfragen bis 18. Dezember möglich.', source: 'ITT S. 3', tone: Tone.warn),
+  InfoCard(kicker: 'Offen', big: '2 Fragen an den Auftraggeber', small: 'Bieterfragen bis ${demoDateWords('18.12.2026')} möglich.', source: 'ITT S. 3', tone: Tone.warn),
   InfoCard(kicker: 'Deine Aufgabe', big: 'Technikteil freigeben', small: 'Jonas wartet seit Dienstag auf dein Okay.', source: 'keyspot Aufgabe'),
 ];
 

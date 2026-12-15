@@ -7,8 +7,8 @@ void main() {
 
   test('Frist nennt den gültigen Wert aus dem Nachtrag und den alten', () {
     final r = packageQuestion('Wann ist die Angebotsfrist?', p, QaMemory())!;
-    expect(r.cards.single.big, startsWith('15.01.2027'));
-    expect(r.cards.single.small, contains('bisher 08.01.2027'));
+    expect(r.cards.single.big, startsWith(demoDate('15.01.2027')));
+    expect(r.cards.single.small, contains('bisher ${demoDate('08.01.2027')}'));
     expect(r.cards.single.source, 'NT2 S. 1');
   });
 

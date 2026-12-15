@@ -87,35 +87,35 @@ class Offer {
   Offer({required this.tenderId, required this.items});
 
   factory Offer.nordheide() => Offer(tenderId: 't1', items: [
-        OfferItem(id: 'gonogo', group: 'Entscheidung', title: 'Go oder No Go', owner: 'gf', due: '05.12.2026',
+        OfferItem(id: 'gonogo', group: 'Entscheidung', title: 'Go oder No Go', owner: 'gf', due: demoDate('05.12.2026'),
             status: ItemStatus.inArbeit, keywords: ['go', 'mitbieten', 'entscheidung']),
-        OfferItem(id: 'ref', group: 'Eignung', title: 'Drei Referenzprojekte 110 kV', owner: 'pl', due: '18.12.2026',
+        OfferItem(id: 'ref', group: 'Eignung', title: 'Drei Referenzprojekte 110 kV', owner: 'pl', due: demoDate('18.12.2026'),
             status: ItemStatus.inArbeit, note: '2 von 3 da', keywords: ['referenz']),
-        OfferItem(id: 'iso', group: 'Eignung', title: 'ISO 9001 Zertifikat', owner: 'qhse', due: '20.12.2026',
-            status: ItemStatus.kritisch, note: 'läuft am 31.12.2026 ab, also vor der Abgabe', keywords: ['iso', 'zertifikat']),
-        OfferItem(id: 'insurance', group: 'Eignung', title: 'Nachweis Betriebshaftpflicht', owner: 'recht', due: '18.12.2026',
+        OfferItem(id: 'iso', group: 'Eignung', title: 'ISO 9001 Zertifikat', owner: 'qhse', due: demoDate('20.12.2026'),
+            status: ItemStatus.kritisch, note: 'läuft am ${demoDate('31.12.2026')} ab, also vor der Abgabe', keywords: ['iso', 'zertifikat']),
+        OfferItem(id: 'insurance', group: 'Eignung', title: 'Nachweis Betriebshaftpflicht', owner: 'recht', due: demoDate('18.12.2026'),
             status: ItemStatus.fertig, keywords: ['versicherung', 'haftpflicht']),
-        OfferItem(id: 'letter', group: 'Formblätter', title: 'Angebotsschreiben Formblatt 213', owner: 'bid', due: '12.01.2027',
+        OfferItem(id: 'letter', group: 'Formblätter', title: 'Angebotsschreiben Formblatt 213', owner: 'bid', due: demoDate('12.01.2027'),
             status: ItemStatus.offen, keywords: ['angebotsschreiben', 'formblatt']),
         OfferItem(id: 'declarations', group: 'Formblätter', title: 'Eigenerklärungen Tariftreue und Sanktionen', owner: 'recht',
-            due: '08.01.2027', status: ItemStatus.offen, keywords: ['eigenerklärung', 'tariftreue', 'sanktion']),
-        OfferItem(id: 'concept', group: 'Technik', title: 'Technisches Konzept Los 1', owner: 'technik', due: '07.01.2027',
+            due: demoDate('08.01.2027'), status: ItemStatus.offen, keywords: ['eigenerklärung', 'tariftreue', 'sanktion']),
+        OfferItem(id: 'concept', group: 'Technik', title: 'Technisches Konzept Los 1', owner: 'technik', due: demoDate('07.01.2027'),
             status: ItemStatus.inArbeit, note: 'etwa 60 Prozent', keywords: ['konzept', 'technik']),
-        OfferItem(id: 'schedule', group: 'Technik', title: 'Bauzeitenplan', owner: 'pl', due: '09.01.2027',
+        OfferItem(id: 'schedule', group: 'Technik', title: 'Bauzeitenplan', owner: 'pl', due: demoDate('09.01.2027'),
             status: ItemStatus.offen, keywords: ['terminplan', 'bauzeitenplan', 'zeitplan']),
         OfferItem(id: 'lv', group: 'Kalkulation', title: 'Leistungsverzeichnis bepreisen, 412 Positionen', owner: 'kalk',
-            due: '08.01.2027', status: ItemStatus.inArbeit, note: '287 von 412 bepreist', keywords: ['leistungsverzeichnis', 'positionen', 'lv']),
-        OfferItem(id: 'sub', group: 'Kalkulation', title: 'Angebote Nachunternehmer Tiefbau', owner: 'kalk', due: '19.12.2026',
+            due: demoDate('08.01.2027'), status: ItemStatus.inArbeit, note: '287 von 412 bepreist', keywords: ['leistungsverzeichnis', 'positionen', 'lv']),
+        OfferItem(id: 'sub', group: 'Kalkulation', title: 'Angebote Nachunternehmer Tiefbau', owner: 'kalk', due: demoDate('19.12.2026'),
             status: ItemStatus.offen, note: '0 von 3 Angeboten', keywords: ['nachunternehmer', 'subunternehmer']),
-        OfferItem(id: 'questions', group: 'Recht', title: 'Bieterfragen stellen, Frist 22.12.2026', owner: 'recht',
-            due: '22.12.2026', status: ItemStatus.offen, keywords: ['bieterfrage']),
-        OfferItem(id: 'penalty', group: 'Recht', title: 'Vertragsstrafe und Haftung prüfen', owner: 'recht', due: '15.12.2026',
+        OfferItem(id: 'questions', group: 'Recht', title: 'Bieterfragen stellen, Frist ${demoDate('22.12.2026')}', owner: 'recht',
+            due: demoDate('22.12.2026'), status: ItemStatus.offen, keywords: ['bieterfrage']),
+        OfferItem(id: 'penalty', group: 'Recht', title: 'Vertragsstrafe und Haftung prüfen', owner: 'recht', due: demoDate('15.12.2026'),
             status: ItemStatus.kritisch, note: 'Deckel 10 Prozent, eure Grenze 5 Prozent', keywords: ['vertragsstrafe', 'haftung']),
         OfferItem(id: 'bond', group: 'Recht', title: 'Vertragserfüllungsbürgschaft 5 Prozent bei der Bank anfragen',
-            owner: 'kalk', due: '10.01.2027', status: ItemStatus.offen, keywords: ['bürgschaft', 'bank']),
-        OfferItem(id: 'approval', group: 'Abgabe', title: 'Freigabe durch die Geschäftsführung', owner: 'gf', due: '13.01.2027',
+            owner: 'kalk', due: demoDate('10.01.2027'), status: ItemStatus.offen, keywords: ['bürgschaft', 'bank']),
+        OfferItem(id: 'approval', group: 'Abgabe', title: 'Freigabe durch die Geschäftsführung', owner: 'gf', due: demoDate('13.01.2027'),
             status: ItemStatus.offen, keywords: ['freigabe']),
-        OfferItem(id: 'submit', group: 'Abgabe', title: 'Abgabe über TED mit Signatur', owner: 'bid', due: '15.01.2027',
+        OfferItem(id: 'submit', group: 'Abgabe', title: 'Abgabe über TED mit Signatur', owner: 'bid', due: demoDate('15.01.2027'),
             status: ItemStatus.offen, keywords: ['abgabe', 'signatur', 'hochladen']),
       ]);
 
@@ -268,7 +268,7 @@ OfferReply? offerCommand(String text, Offer offer) {
         InfoCard(
           kicker: 'Bieterfrage im Entwurf',
           big: q.endsWith('?') ? q : '$q?',
-          small: 'Kerstin Albers prüft die Formulierung, dann geht sie über die Plattform raus. Frist für Fragen: 22.12.2026.',
+          small: 'Kerstin Albers prüft die Formulierung, dann geht sie über die Plattform raus. Frist für Fragen: ${demoDate('22.12.2026')}.',
           source: 'Entwurf, nichts verschickt',
         ),
       ]);
@@ -277,7 +277,7 @@ OfferReply? offerCommand(String text, Offer offer) {
       InfoCard(
         kicker: 'Bieterfragen',
         big: offer.questions.isEmpty ? 'Noch keine Bieterfrage angelegt' : '${offer.questions.length} Bieterfragen im Entwurf',
-        small: 'Sag zum Beispiel: „Bieterfrage: Gilt der Deckel der Vertragsstrafe auch für Los 2?“ Frist ist der 22.12.2026.',
+        small: 'Sag zum Beispiel: „Bieterfrage: Gilt der Deckel der Vertragsstrafe auch für Los 2?“ Frist ist der ${demoDate('22.12.2026')}.',
       ),
     ]);
   }
@@ -302,13 +302,13 @@ OfferReply? offerCommand(String text, Offer offer) {
   if (has(r'nachunternehmer|subunternehmer|unterauftrag')) {
     final item = offer.items.firstWhere((i) => i.id == 'sub');
     item.status = ItemStatus.inArbeit;
-    item.note = '3 Anfragen raus, Antwort bis 15.12.2026';
+    item.note = '3 Anfragen raus, Antwort bis ${demoDate('15.12.2026')}';
     return OfferReply([
-      const InfoCard(
+      InfoCard(
         kicker: 'Nachunternehmer angefragt',
         big: 'Drei Anfragen für den Tiefbau sind vorbereitet',
         small: 'Kabeltiefbau Nord, Erdbau Heidmann und TB Lüneburg. Mit den passenden Positionen aus dem '
-            'Leistungsverzeichnis, Antwort bis 15.12.2026.',
+            'Leistungsverzeichnis, Antwort bis ${demoDate('15.12.2026')}.',
         source: 'Im Prototyp geht nichts raus',
       ),
     ]);
@@ -317,10 +317,10 @@ OfferReply? offerCommand(String text, Offer offer) {
   // Nachweise und Zertifikate
   if (has(r'nachweis|zertifikat|eignung|referenz')) {
     return OfferReply([
-      const InfoCard(
+      InfoCard(
         kicker: 'Eignungsnachweise',
         big: 'ISO 9001 läuft vor der Abgabe ab',
-        small: 'Gültig bis 31.12.2026, Abgabe ist am 15.01.2027. Tobias Lenz sollte das neue Zertifikat anfordern.',
+        small: 'Gültig bis ${demoDate('31.12.2026')}, Abgabe ist am ${demoDate('15.01.2027')}. Tobias Lenz sollte das neue Zertifikat anfordern.',
         tone: Tone.red,
         source: 'Zertifikatsregister QHSE',
       ),

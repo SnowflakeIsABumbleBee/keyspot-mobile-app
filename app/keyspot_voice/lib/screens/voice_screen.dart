@@ -96,7 +96,7 @@ class VoiceScreen extends StatelessWidget {
                 onChanged: s.setRate,
               ),
               OutlinedButton(
-                onPressed: () => s.sayNow('Frist fünfzehnter Januar, noch ${tenderById('t1')?.daysLeft ?? 0} Tage. Vertragsstrafe über eurer Grenze.'),
+                onPressed: () => s.sayNow('Frist ${demoDateWords('15.01.2027')}, noch ${tenderById('t1')?.daysLeft ?? 0} Tage. Vertragsstrafe über eurer Grenze.'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Ks.line),
