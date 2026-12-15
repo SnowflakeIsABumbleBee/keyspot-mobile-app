@@ -214,18 +214,80 @@ class SourceChip extends StatelessWidget {
   final String prefix;
   final AppState state;
 
+  /// Kürzel der Fundstellen in Klartext.
+  static const _docs = {
+    'VB': 'Vergabebekanntmachung',
+    'LV': 'Leistungsverzeichnis',
+    'ITT': 'Aufforderung zur Angebotsabgabe',
+    'NT': 'Nachtrag',
+    'Vertrag': 'Vertragsentwurf',
+    'Spez.': 'Technische Spezifikation',
+    'Anlage': 'Anlage zur Ausschreibung',
+    'D': 'Dokument aus dem Paket vom PC',
+  };
+
+  static String _docName(String label) {
+    final first = label.split(' ').first;
+    for (final e in _docs.entries) {
+      if (first == e.key || (first.startsWith(e.key) && RegExp(r'^\d+$').hasMatch(first.substring(e.key.length)))) {
+        final n = first.substring(e.key.length);
+        return n.isEmpty ? e.value : '${e.value} $n';
+      }
+    }
+    return label;
+  }
+
+  /// Kleines Blatt mit der Fundstelle. Im echten Produkt springt es direkt an die Stelle im Dokument.
+  void _open(BuildContext context) {
+    final page = RegExp(r'S\. ?[\d ,bis]+').firstMatch(label)?.group(0)?.trim();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Ks.navy,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.description_outlined, color: Ks.lime, size: 26),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_docName(label), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+            ]),
+            const SizedBox(height: 8),
+            Text(page == null ? 'Fundstelle: $label' : 'Fundstelle: $label, Seite ${page.replaceFirst(RegExp(r'^S\. ?'), '')}',
+                style: const TextStyle(color: Ks.soft, fontSize: 15)),
+            const SizedBox(height: 12),
+            const Text(
+              'Im echten Produkt öffnet sich hier das Dokument direkt an dieser Stelle. '
+              'Im Prototyp gibt es nur Demodaten, deshalb steht hier nur, woher die Angabe stammt.',
+              style: TextStyle(color: Ks.muted, fontSize: 13, height: 1.4),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => state.toast('Im echten Produkt öffnet sich hier $label direkt an der Stelle.'),
+      onTap: () => _open(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(color: Ks.soft.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-        child: Text('$prefix$label',
-            style: const TextStyle(
-                color: Ks.soft, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline,
-                decorationColor: Ks.soft)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.description_outlined, size: 13, color: Ks.soft),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text('$prefix$label',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Ks.soft, fontSize: 12, fontWeight: FontWeight.w600, decoration: TextDecoration.underline,
+                    decorationColor: Ks.soft)),
+          ),
+        ]),
       ),
     );
   }
