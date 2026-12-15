@@ -80,7 +80,9 @@ class _TalkScreenState extends State<TalkScreen> {
       child: Stack(
         children: [
           ListView(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, s.driveMode ? 24 : 110),
+            // Unten Platz für die schwebende Eingabeleiste. Sie wächst mit der
+            // Schriftgröße, daher der Abstand auch (Große Schrift im Profil).
+            padding: EdgeInsets.fromLTRB(20, 0, 20, s.driveMode ? 24 : 40 + MediaQuery.textScalerOf(context).scale(80)),
             children: [
               if (!s.driveMode) ...[
                 if (s.detail != Detail.easy) ...[
