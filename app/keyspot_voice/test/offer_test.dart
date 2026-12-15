@@ -37,4 +37,22 @@ void main() {
     expect(offerCommand('Bereite mich auf mein nächstes Meeting vor', o), isNull);
     expect(offerCommand('Ich bin fertig', o), isNull);
   });
+
+  test('Posten mit Frist in der Vergangenheit ist überfällig und zählt als kritisch', () {
+    final o = Offer.nordheide();
+    final y = DateTime.now().subtract(const Duration(days: 1));
+    final late = OfferItem(
+      id: 'alt',
+      group: 'Entscheidung',
+      title: 'Alter Posten',
+      owner: 'gf',
+      due: '${y.day.toString().padLeft(2, '0')}.${y.month.toString().padLeft(2, '0')}.${y.year}',
+      status: ItemStatus.inArbeit,
+    );
+    o.items.add(late);
+    expect(late.overdue, isTrue);
+    expect(o.critical, contains(late));
+    late.status = ItemStatus.fertig;
+    expect(late.overdue, isFalse);
+  });
 }

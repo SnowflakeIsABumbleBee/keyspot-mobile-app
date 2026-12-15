@@ -244,7 +244,10 @@ class OfferScreen extends StatelessWidget {
       const SizedBox(height: 8),
       KanbanBoard<OfferItem>(
         columns: cols.keys.toList(),
-        itemsOf: (c) => o.items.where((i) => i.status == cols[c]).toList(),
+        // Überfällige Posten stehen bei „kritisch“.
+        itemsOf: (c) => o.items
+            .where((i) => cols[c] == ItemStatus.kritisch ? i.isCritical : i.status == cols[c] && !i.overdue)
+            .toList(),
         titleOf: (i) => i.title,
         colorOf: (c) => switch (cols[c]!) {
           ItemStatus.fertig => Ks.lime,
@@ -266,7 +269,7 @@ class OfferScreen extends StatelessWidget {
       final d = _date(i.due);
       if (d == null) continue;
       rows.add((i.title.split(',').first, start, d.isBefore(start) ? start.add(const Duration(days: 1)) : d,
-          i.status == ItemStatus.kritisch ? Ks.red : i.status == ItemStatus.inArbeit ? Ks.blue : Ks.soft));
+          i.isCritical ? Ks.red : i.status == ItemStatus.inArbeit ? Ks.blue : Ks.soft));
     }
     rows.sort((a, b) => a.$3.compareTo(b.$3));
     final end = rows.isEmpty ? start.add(const Duration(days: 30)) : rows.last.$3.add(const Duration(days: 2));
@@ -616,7 +619,8 @@ class OfferScreen extends StatelessWidget {
   }
 
   Widget _item(OfferItem i) {
-    final color = switch (i.status) {
+    // Überfällige Posten rot, egal welcher Status gesetzt ist.
+    final color = i.overdue ? Ks.red : switch (i.status) {
       ItemStatus.fertig => Ks.lime,
       ItemStatus.kritisch => Ks.red,
       ItemStatus.inArbeit => Ks.blue,
@@ -660,11 +664,12 @@ class OfferScreen extends StatelessWidget {
                       )),
                   const SizedBox(height: 2),
                   Text('${m.name} · bis ${i.due}${i.note.isEmpty ? '' : ' · ${i.note}'}',
-                      style: TextStyle(color: i.status == ItemStatus.kritisch ? Ks.red : Ks.muted, fontSize: 12)),
+                      style: TextStyle(color: i.isCritical ? Ks.red : Ks.muted, fontSize: 12)),
                 ]),
               ),
               const SizedBox(width: 8),
-              Text(i.status.label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+              Text(i.overdue ? 'überfällig' : i.status.label,
+                  style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),

@@ -40,6 +40,22 @@ class OfferItem {
 
   /// Wörter, an denen die Sprachsteuerung den Posten erkennt.
   final List<String> keywords;
+
+  /// Fälligkeitstag als Datum.
+  DateTime get dueDate {
+    final p = due.split('.');
+    return DateTime(int.parse(p[2]), int.parse(p[1]), int.parse(p[0]));
+  }
+
+  /// Nicht fertig und der Fälligkeitstag ist schon vorbei.
+  bool get overdue {
+    if (status == ItemStatus.fertig) return false;
+    final n = DateTime.now();
+    return dueDate.isBefore(DateTime(n.year, n.month, n.day));
+  }
+
+  /// Kritisch gesetzt oder überfällig, beides zählt in „kritisch“.
+  bool get isCritical => status == ItemStatus.kritisch || overdue;
 }
 
 /// Wer im Bid Team was macht. Die Geschäftsführung gibt frei.
@@ -127,17 +143,12 @@ class Offer {
   Tender? get tender => tenderById(tenderId);
   int get done => items.where((i) => i.status == ItemStatus.fertig).length;
   double get progress => items.isEmpty ? 0 : done / items.length;
-  List<OfferItem> get critical => items.where((i) => i.status == ItemStatus.kritisch).toList();
+  List<OfferItem> get critical => items.where((i) => i.isCritical).toList();
   List<String> get groups => {for (final i in items) i.group}.toList();
 
   /// Offene Posten nach Fälligkeit.
   List<OfferItem> get nextDue {
-    DateTime d(String s) {
-      final p = s.split('.');
-      return DateTime(int.parse(p[2]), int.parse(p[1]), int.parse(p[0]));
-    }
-
-    return items.where((i) => i.status != ItemStatus.fertig).toList()..sort((a, b) => d(a.due).compareTo(d(b.due)));
+    return items.where((i) => i.status != ItemStatus.fertig).toList()..sort((a, b) => a.dueDate.compareTo(b.dueDate));
   }
 
   OfferItem? findItem(String text) {
