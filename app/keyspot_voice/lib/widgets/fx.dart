@@ -490,6 +490,7 @@ class CountdownChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = daysLeft <= 14 ? Ks.red : daysLeft <= 30 ? Ks.warn : Ks.lime;
     final left = until?.difference(DateTime.now());
+    final overdue = left == null ? daysLeft < 0 : left.isNegative;
     final hours = left == null ? (24 - DateTime.now().hour) % 24 : (left.isNegative ? 0 : left.inHours % 24);
     final days = left == null ? math.max(0, daysLeft - 1) : (left.isNegative ? 0 : left.inDays);
     return Container(
@@ -502,7 +503,21 @@ class CountdownChip extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.timer_outlined, size: 14, color: c),
         const SizedBox(width: 4),
-        Text(days >= 2 ? '$days Tage' : days == 1 ? '1 Tag $hours Std.' : '$hours Std.', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+        Flexible(
+          child: Text(
+            overdue
+                ? 'überfällig'
+                : days >= 2
+                    ? '$days Tage'
+                    : days == 1
+                        ? '1 Tag $hours h'
+                        : '$hours Std.',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ),
       ]),
     );
   }

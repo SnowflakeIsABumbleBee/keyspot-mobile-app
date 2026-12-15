@@ -800,8 +800,10 @@ class _TalkScreenState extends State<TalkScreen> {
     final s = widget.state;
     final all = allTenders;
     final next = [...all]..sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
-    Widget tile(Widget child, VoidCallback onTap, {double height = 118}) => SizedBox(
-      height: height,
+    // Mindesthöhe statt fester Höhe: bei großer Schrift wächst die Kachel mit
+    // ihrem Inhalt, statt unten abgeschnitten zu werden.
+    Widget tile(Widget child, VoidCallback onTap, {double height = 118}) => ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -821,10 +823,15 @@ class _TalkScreenState extends State<TalkScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('NEUE AUSSCHREIBUNGEN', style: label),
-                    const Spacer(),
+                    const Text('NEUE AUSSCHREIBUNGEN', style: label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 10),
                     CountUp(all.length, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1)),
-                    const Text('diese Woche, 7 Branchen', style: TextStyle(color: Ks.soft, fontSize: 12)),
+                    const Text(
+                      'diese Woche, 7 Branchen',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Ks.soft, fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -834,51 +841,54 @@ class _TalkScreenState extends State<TalkScreen> {
           () => s.handle('Was gibt es Neues an Ausschreibungen?'),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: tile(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('NÄCHSTE FRIST', style: label),
-                    const Spacer(),
-                    CountdownChip(daysLeft: next.first.daysLeft, until: next.first.due),
-                    const SizedBox(height: 6),
-                    Text(
-                      next.first.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
-                    ),
-                  ],
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: tile(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('NÄCHSTE FRIST', style: label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 10),
+                      CountdownChip(daysLeft: next.first.daysLeft, until: next.first.due),
+                      const SizedBox(height: 6),
+                      Text(
+                        next.first.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+                      ),
+                    ],
+                  ),
+                  () => s.handle('Welche Fristen laufen bald ab?'),
+                  height: 132,
                 ),
-                () => s.handle('Welche Fristen laufen bald ab?'),
-                height: 132,
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: tile(
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('MEETING MORGEN', style: label),
-                    Spacer(),
-                    AvatarStack(['JB', 'KA', 'TL']),
-                    SizedBox(height: 6),
-                    Text(
-                      'Bieterrunde Nordheide',
-                      maxLines: 2,
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
-                    ),
-                  ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: tile(
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('MEETING MORGEN', style: label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      SizedBox(height: 10),
+                      AvatarStack(['JB', 'KA', 'TL']),
+                      SizedBox(height: 6),
+                      Text(
+                        'Bieterrunde Nordheide',
+                        maxLines: 2,
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+                      ),
+                    ],
+                  ),
+                  () => s.handle('Was sind die Knackpunkte für mein Meeting morgen?'),
+                  height: 132,
                 ),
-                () => s.handle('Was sind die Knackpunkte für mein Meeting morgen?'),
-                height: 132,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
