@@ -216,29 +216,29 @@ const industryNames = <String, String>{
 const industryTenders = <String, List<Tender>>{
   'elektro': tenders,
   'bau': [
-    Tender(id: 'b1', title: 'Neubau Grundschule am Lindenpark, Rohbau', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '19.01.2027', daysLeft: 47, value: 'ca. 6,8 Mio €', score: 84, why: 'Rohbau in eurer Größenordnung, 40 km entfernt.', source: 'LV S. 3', region: 'Nordrhein-Westfalen'),
-    Tender(id: 'b2', title: 'Sanierung Kreisstraße K 17, 3,2 km Fahrbahn', buyer: 'Landkreis Hügelland', portal: 'Vergabe Bayern', deadline: '12.01.2027', daysLeft: 40, value: 'ca. 2,1 Mio €', score: 77, why: 'Straßenbau passt, Asphaltmischanlage in der Nähe nötig.', source: 'VB S. 1', region: 'Bayern'),
-    Tender(id: 'b3', title: 'Ersatzneubau Brücke über die Aue, Tiefbau', buyer: 'Gemeinde Talbach', portal: 'TED EU', deadline: '05.02.2027', daysLeft: 64, value: 'ca. 3,4 Mio €', score: 63, why: 'Brückenbau nur mit Partner für Spannbeton.', source: 'ITT S. 2', region: 'Hessen'),
+    Tender(id: 'b1', title: 'Neubau Grundschule am Lindenpark, Rohbau', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '19.01.2027', daysLeft: 47, value: 'ca. 6,8 Mio €', score: 31, why: 'Reiner Rohbau, kein Elektroanteil. Passt nicht zu euch.', source: 'LV S. 3', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'b2', title: 'Sanierung Kreisstraße K 17, 3,2 km Fahrbahn', buyer: 'Landkreis Hügelland', portal: 'Vergabe Bayern', deadline: '12.01.2027', daysLeft: 40, value: 'ca. 2,1 Mio €', score: 18, why: 'Straßenbau, liegt außerhalb eurer Leistungen.', source: 'VB S. 1', region: 'Bayern'),
+    Tender(id: 'b3', title: 'Ersatzneubau Brücke über die Aue, Tiefbau', buyer: 'Gemeinde Talbach', portal: 'TED EU', deadline: '05.02.2027', daysLeft: 64, value: 'ca. 3,4 Mio €', score: 24, why: 'Brückenbau ohne Elektroanteil, nur mit fremdem Partner denkbar.', source: 'ITT S. 2', region: 'Hessen'),
   ],
   'energie': [
     Tender(id: 'e1', title: 'Freiflächen Photovoltaik 12 MWp, EPC', buyer: 'Stadtwerke Sonnfeld', portal: 'TED EU', deadline: '28.01.2027', daysLeft: 56, value: 'ca. 8,5 Mio €', score: 81, why: 'EPC Erfahrung mit PV vorhanden, Netzanschluss inklusive.', source: 'VB S. 2', region: 'Thüringen'),
     Tender(id: 'e2', title: 'Wartung Windpark Nordkamm, 14 Anlagen', buyer: 'Windpark Nordkamm GmbH', portal: 'DTVP', deadline: '17.12.2026', daysLeft: 14, value: 'ca. 0,9 Mio € pro Jahr', score: 66, why: 'Frist sehr knapp, Servicekräfte vor Ort fehlen.', source: 'LV S. 5', region: 'Schleswig-Holstein'),
   ],
   'it': [
-    Tender(id: 'i1', title: 'Digitalisierung Bauaktenarchiv, Scan und DMS', buyer: 'Stadt Neuwalde', portal: 'eVergabe', deadline: '21.01.2027', daysLeft: 49, value: 'ca. 750.000 €', score: 79, why: 'DMS Einführung passt, Scanleistung über Partner.', source: 'LV S. 2', region: 'Nordrhein-Westfalen'),
-    Tender(id: 'i2', title: 'Rahmenvertrag IT Support für 24 Schulen', buyer: 'Landkreis Hügelland', portal: 'DTVP', deadline: '09.01.2027', daysLeft: 37, value: 'ca. 1,2 Mio € pro Jahr', score: 71, why: 'Support passt, Reaktionszeit 4 Stunden gefordert.', source: 'VB S. 3', region: 'Bayern'),
+    Tender(id: 'i1', title: 'Digitalisierung Bauaktenarchiv, Scan und DMS', buyer: 'Stadt Neuwalde', portal: 'eVergabe', deadline: '21.01.2027', daysLeft: 49, value: 'ca. 750.000 €', score: 22, why: 'Scan und DMS, keine Energietechnik.', source: 'LV S. 2', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'i2', title: 'Rahmenvertrag IT Support für 24 Schulen', buyer: 'Landkreis Hügelland', portal: 'DTVP', deadline: '09.01.2027', daysLeft: 37, value: 'ca. 1,2 Mio € pro Jahr', score: 27, why: 'IT Support, nur am Rand verwandt.', source: 'VB S. 3', region: 'Bayern'),
   ],
   'gesundheit': [
-    Tender(id: 'g1', title: 'Medizintechnik Wartung, Klinikum Westtal', buyer: 'Klinikum Westtal gGmbH', portal: 'TED EU', deadline: '26.01.2027', daysLeft: 54, value: 'ca. 2,3 Mio €', score: 74, why: 'Wartung bildgebender Geräte, Herstellerzulassung nötig.', source: 'LV S. 6', region: 'Rheinland-Pfalz'),
-    Tender(id: 'g2', title: 'Neubau Pflegeheim, Technische Gebäudeausrüstung', buyer: 'Sozialwerk Auental', portal: 'DTVP', deadline: '14.01.2027', daysLeft: 42, value: 'ca. 3,0 Mio €', score: 69, why: 'TGA passt, Lüftungsanteil hoch.', source: 'ITT S. 1', region: 'Baden-Württemberg'),
+    Tender(id: 'g1', title: 'Medizintechnik Wartung, Klinikum Westtal', buyer: 'Klinikum Westtal gGmbH', portal: 'TED EU', deadline: '26.01.2027', daysLeft: 54, value: 'ca. 2,3 Mio €', score: 35, why: 'Medizintechnik, nur die Stromversorgung der Geräte passt.', source: 'LV S. 6', region: 'Rheinland-Pfalz'),
+    Tender(id: 'g2', title: 'Neubau Pflegeheim, Technische Gebäudeausrüstung', buyer: 'Sozialwerk Auental', portal: 'DTVP', deadline: '14.01.2027', daysLeft: 42, value: 'ca. 3,0 Mio €', score: 58, why: 'Elektroanteil der TGA passt, Lüftung müsste ein Partner übernehmen.', source: 'ITT S. 1', region: 'Baden-Württemberg'),
   ],
   'verkehr': [
-    Tender(id: 'v1', title: 'Barrierefreier Ausbau Haltestellen, 18 Stück', buyer: 'Verkehrsverbund Mittelland', portal: 'Vergabe Bayern', deadline: '20.01.2027', daysLeft: 48, value: 'ca. 1,6 Mio €', score: 76, why: 'Kleine Baulose, gut planbar.', source: 'LV S. 2', region: 'Bayern'),
-    Tender(id: 'v2', title: 'Signaltechnik Bahnübergänge, 6 Anlagen', buyer: 'Regionalbahn Ost', portal: 'TED EU', deadline: '02.02.2027', daysLeft: 61, value: 'ca. 4,7 Mio €', score: 62, why: 'Zulassung für Eisenbahnsignaltechnik fehlt noch.', source: 'VB S. 4', region: 'Brandenburg'),
+    Tender(id: 'v1', title: 'Barrierefreier Ausbau Haltestellen, 18 Stück', buyer: 'Verkehrsverbund Mittelland', portal: 'Vergabe Bayern', deadline: '20.01.2027', daysLeft: 48, value: 'ca. 1,6 Mio €', score: 26, why: 'Haltestellenausbau ist Tiefbau, wenig Elektro.', source: 'LV S. 2', region: 'Bayern'),
+    Tender(id: 'v2', title: 'Signaltechnik Bahnübergänge, 6 Anlagen', buyer: 'Regionalbahn Ost', portal: 'TED EU', deadline: '02.02.2027', daysLeft: 61, value: 'ca. 4,7 Mio €', score: 55, why: 'Elektrotechnik passt, Zulassung für Eisenbahnsignaltechnik fehlt noch.', source: 'VB S. 4', region: 'Brandenburg'),
   ],
   'facility': [
-    Tender(id: 'f1', title: 'Gebäudereinigung Rathaus und 9 Außenstellen', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '16.12.2026', daysLeft: 13, value: 'ca. 420.000 € pro Jahr', score: 73, why: 'Reinigung passt, Frist sehr kurz.', source: 'LV S. 1', region: 'Nordrhein-Westfalen'),
-    Tender(id: 'f2', title: 'Hausmeisterdienste Schulzentrum Süd', buyer: 'Landkreis Hügelland', portal: 'eVergabe', deadline: '11.01.2027', daysLeft: 39, value: 'ca. 280.000 € pro Jahr', score: 70, why: 'Personal vor Ort vorhanden.', source: 'VB S. 2', region: 'Bayern'),
+    Tender(id: 'f1', title: 'Gebäudereinigung Rathaus und 9 Außenstellen', buyer: 'Stadt Neuwalde', portal: 'DTVP', deadline: '16.12.2026', daysLeft: 13, value: 'ca. 420.000 € pro Jahr', score: 12, why: 'Gebäudereinigung, passt nicht zu euch.', source: 'LV S. 1', region: 'Nordrhein-Westfalen'),
+    Tender(id: 'f2', title: 'Hausmeisterdienste Schulzentrum Süd', buyer: 'Landkreis Hügelland', portal: 'eVergabe', deadline: '11.01.2027', daysLeft: 39, value: 'ca. 280.000 € pro Jahr', score: 15, why: 'Hausmeisterdienste, passt nicht zu euch.', source: 'VB S. 2', region: 'Bayern'),
   ],
 };
 
