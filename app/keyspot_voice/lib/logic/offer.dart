@@ -271,6 +271,27 @@ OfferReply? offerCommand(String text, Offer offer) {
   if (has(r'bieterfrage')) {
     final q = text.replaceFirst(RegExp(r'^.*?bieterfrage\w*\s*[:,]?\s*(stellen\s*[:,]?\s*)?', caseSensitive: false), '').trim();
     final item = offer.items.firstWhere((i) => i.id == 'questions');
+    // Nur ein Thema genannt („zur Vertragsstrafe“): Thema als Überschrift,
+    // die vorgeschlagene Frage in den Text.
+    final topic = RegExp(r'^(zur|zum|zu|wegen|über)\s+(.+?)[?.!]?$', caseSensitive: false).firstMatch(q);
+    if (topic != null) {
+      final subject = topic.group(2)!;
+      final question = subject.toLowerCase().contains('vertragsstrafe')
+          ? 'Kann der Deckel der Vertragsstrafe von 10 auf 5 Prozent der Auftragssumme gesenkt werden?'
+          : 'Bitte erläutern Sie die Regelung ${topic.group(1)!.toLowerCase()} $subject genauer.';
+      offer.questions.add(question);
+      item.status = ItemStatus.inArbeit;
+      item.note = '${offer.questions.length} Frage(n) im Entwurf';
+      return OfferReply([
+        InfoCard(
+          kicker: 'Bieterfrage im Entwurf',
+          big: 'Bieterfrage ${topic.group(1)!.toLowerCase()} $subject',
+          small: 'Vorschlag: „$question“ Kerstin Albers prüft die Formulierung, dann geht sie über die Plattform raus. '
+              'Frist für Fragen: ${demoDate('22.12.2026')}.',
+          source: 'Entwurf, nichts verschickt',
+        ),
+      ]);
+    }
     if (q.length > 8) {
       offer.questions.add(q);
       item.status = ItemStatus.inArbeit;

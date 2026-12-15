@@ -30,6 +30,14 @@ void main() {
     expect(o.questions.single, 'Gilt der Deckel der Vertragsstrafe auch für Los 2?');
   });
 
+  test('Bieterfrage nur mit Thema hat das Thema als Überschrift', () {
+    final o = Offer.nordheide();
+    final r = offerCommand('Stell eine Bieterfrage zur Vertragsstrafe', o)!;
+    expect(r.cards.single.big, 'Bieterfrage zur Vertragsstrafe');
+    expect(r.cards.single.small, contains('Deckel der Vertragsstrafe'));
+    expect(o.questions.single, endsWith('?'));
+  });
+
   test('Andere Themen gehen nicht an die Angebotssteuerung', () {
     final o = Offer.nordheide();
     expect(offerCommand('Hol mir neue Ausschreibungen für die Bauindustrie', o), isNull);
