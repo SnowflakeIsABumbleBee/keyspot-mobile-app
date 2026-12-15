@@ -46,6 +46,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _step = 0;
   final _points = <int>[];
 
+  /// Bei „Unterwegs, im Auto“ gewählt: am Ende gleich in den Fahrmodus.
+  bool _drive = false;
+
   Detail get _result {
     final sum = _points.fold<int>(0, (a, b) => a + b);
     if (sum <= 2) return Detail.easy;
@@ -56,6 +59,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _answer(int points) {
     HapticFeedback.selectionClick();
     setState(() {
+      if (_step == 2) _drive = points == 0;
       _points.add(points);
       _step++;
     });
@@ -186,9 +190,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 10),
         const Text('Ändern kannst du das jederzeit im Profil, oben rechts.', style: TextStyle(color: Ks.muted, fontSize: 13)),
+        const SizedBox(height: 14),
+        SwitchListTile(
+          value: _drive,
+          onChanged: (v) => setState(() => _drive = v),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.directions_car_rounded, color: Ks.lime),
+          title: const Text('Gleich im Fahrmodus starten', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('Nur sprechen und hören. Ein und aus jederzeit über das Autosymbol oben rechts.',
+              style: TextStyle(color: Ks.muted, fontSize: 13)),
+        ),
         const Spacer(),
         FilledButton(
-          onPressed: () => widget.state.finishOnboarding(r),
+          onPressed: () => widget.state.finishOnboarding(r, drive: _drive),
           style: FilledButton.styleFrom(
             backgroundColor: Ks.lime,
             foregroundColor: Ks.navy,

@@ -151,9 +151,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void finishOnboarding(Detail d) {
+  /// Einstiegsfragen fertig. Mit [drive] startet die App gleich im Fahrmodus
+  /// (Antwort „Unterwegs, im Auto“).
+  void finishOnboarding(Detail d, {bool drive = false}) {
     detail = d;
     onboarded = true;
+    if (drive && !driveMode) {
+      toggleDrive();
+      return;
+    }
     notifyListeners();
   }
 

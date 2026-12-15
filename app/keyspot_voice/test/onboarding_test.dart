@@ -36,6 +36,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.onboarded, isTrue);
     expect(state.detail, Detail.easy);
+    // „Unterwegs, im Auto“ startet gleich im Fahrmodus.
+    expect(state.driveMode, isTrue);
+    state.toggleDrive();
+    await tester.pumpAndSettle();
     // Im Angebot fehlen in Einfach die Profi Abschnitte.
     state.setTab(2);
     await tester.pumpAndSettle();
