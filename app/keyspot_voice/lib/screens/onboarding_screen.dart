@@ -169,8 +169,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selectedForegroundColor: Ks.navy,
             foregroundColor: Ks.soft,
             side: const BorderSide(color: Ks.line),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
           ),
-          segments: [for (final d in Detail.values) ButtonSegment(value: d, label: Text(d.label))],
+          segments: [for (final d in Detail.values) ButtonSegment(value: d, label: FittedBox(fit: BoxFit.scaleDown, child: Text(d.label, maxLines: 1, softWrap: false)))],
           selected: {r},
           onSelectionChanged: (v) => setState(() {
             // Punkte so setzen, dass die Wahl gilt.
