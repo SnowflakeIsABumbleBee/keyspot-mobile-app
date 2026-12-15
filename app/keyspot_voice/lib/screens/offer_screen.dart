@@ -69,9 +69,9 @@ class OfferScreen extends StatelessWidget {
                   Text('${o.done} von ${o.items.length} Posten fertig',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  Row(children: [
+                  // Wrap statt Row: mit Großer Schrift rutscht „kritisch“ in die nächste Zeile.
+                  Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (t != null) CountdownChip(daysLeft: t.daysLeft, until: t.due),
-                    const SizedBox(width: 8),
                     if (o.critical.isNotEmpty) Tag('${o.critical.length} kritisch'),
                   ]),
                   const SizedBox(height: 8),

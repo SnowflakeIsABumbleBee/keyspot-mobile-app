@@ -41,3 +41,25 @@ Bitte jeden Punkt beheben, danach `flutter test` und `flutter analyze` grün mac
 
 Alle fünf Reiter, Detailblatt mit Passungstacho, Verteilen und „Ja, senden“ (simuliert), Abhaken im Angebot, Plus Menü,
 Stimme (Tempo, Probe hören), Fahrmodus mit Mikrofon, Profil, Einstiegsfragen. Keine Abstürze, keine Hänger.
+
+## Stand der Behebung (15.12.2026)
+
+| Punkt | Stand |
+|---|---|
+| 1 | Erledigt. Kacheln haben eine Mindesthöhe statt fester Höhe und wachsen mit dem Inhalt. |
+| 2 | Erledigt. Fristchip kürzt den Text („1 Tag 5 h“) und schneidet notfalls mit „…“ ab. Überfällig zeigt „überfällig“. |
+| 3 | Erledigt. Die Blasen zeigen dieselbe gefilterte Liste, darüber steht „Gefiltert: nur …, x von y“. |
+| 4 | Erledigt. Der Abstand unten wächst mit der Schriftgröße, die Eingabeleiste verdeckt nichts mehr. |
+| 5 | Erledigt. Die Bezeichnungen im Ansichtsschalter brechen nicht mehr um, sie werden bei Bedarf kleiner. |
+| 6 | Erledigt. Überfällige Posten stehen rot als „überfällig“, zählen in „kritisch“ und stehen im Brett in der Spalte kritisch. |
+| 7 | Erledigt. Alle Demo Termine werden um den Abstand zum 03.12.2026 verschoben und veralten nicht mehr. |
+| 8 | Erledigt. Quelle antippen öffnet ein kleines Blatt mit Dokument und Seite. |
+| 9 | Erledigt. „Stell eine Bieterfrage zur Vertragsstrafe“ ergibt die Überschrift „Bieterfrage zur Vertragsstrafe“, die Frage steht im Text. |
+| 10 | Erledigt. Der Auftragswert steht in einer eigenen Zeile. |
+| 11 | Erledigt. Nach „Unterwegs, im Auto“ ist am Ende „Gleich im Fahrmodus starten“ an, die App startet dann im Fahrmodus. |
+| 12 | Bewusst gelassen. Android hält die App nach Zurück im Hintergrund, das ist Standard und praktisch nach einem Anruf. |
+| 13 | Umgesetzt. Im Fahrmodus gilt eine strengere Lautstärkeschwelle (-42 statt -48 dBFS), leise Raumgespräche lösen seltener aus. |
+| 14 | Erledigt. Bau, IT, Facility und andere fachfremde Treffer haben jetzt niedrige Passung mit passender Begründung. |
+| 15 | Erledigt. checkout@v5, setup-java@v5, upload-artifact@v6, action-gh-release@v3 (alle Node 24). Die Analyse im Test Workflow muss jetzt grün sein. |
+
+Zusätzlich prüft der Reitertest jetzt auch Überläufe und läuft einmal mit Großer Schrift.

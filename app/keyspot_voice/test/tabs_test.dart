@@ -8,8 +8,8 @@ import 'package:keyspot_voice/main.dart';
 import 'app_test.dart' show FakeVoice;
 
 void main() {
-  for (final vomPc in [false, true]) {
-    testWidgets('Jeder Reiter baut sich ohne Fehler auf${vomPc ? ', Paket vom PC' : ''}', (tester) async {
+  for (final (vomPc, gross) in [(false, false), (true, false), (false, true)]) {
+    testWidgets('Jeder Reiter baut sich ohne Fehler auf${vomPc ? ', Paket vom PC' : ''}${gross ? ', Große Schrift' : ''}', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.6;
       addTearDown(tester.view.reset);
@@ -20,6 +20,7 @@ void main() {
       state.signIn('', '');
       await tester.pumpAndSettle();
       state.finishOnboarding(Detail.profi);
+      if (gross) state.setBigText(true);
       await tester.pumpAndSettle();
       if (vomPc) {
         // Erfundenes Paket, ein Termin ohne Datum wie „nach Vereinbarung“.
@@ -38,9 +39,9 @@ void main() {
       for (final tab in [1, 2, 3, 4, 0]) {
         state.setTab(tab);
         await tester.pumpAndSettle();
-        // Überläufe um ein paar Pixel kommen von der Testschrift, echte Fehler nicht.
+        // Auch Überläufe zählen als Fehler (Fehlerliste vom 15.12.2026).
         final e = tester.takeException();
-        if (e != null && !'$e'.contains('overflowed')) fail('Reiter $tab: $e');
+        if (e != null) fail('Reiter $tab: $e');
       }
     });
   }
