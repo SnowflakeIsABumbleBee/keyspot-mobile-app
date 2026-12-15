@@ -465,11 +465,15 @@ class _TenderCard extends StatelessWidget {
             Row(children: [
               CountdownChip(daysLeft: t.daysLeft, until: t.due),
               const SizedBox(width: 8),
-              Text(t.deadline, style: const TextStyle(color: Ks.soft, fontSize: 12)),
-              const Spacer(),
-              Flexible(
-                child: Text(t.value,
-                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Flexible(child: Text(t.deadline, maxLines: 1, style: const TextStyle(color: Ks.soft, fontSize: 12))),
+            ]),
+            // Auftragswert in eigener Zeile, damit er auch mit Großer Schrift ganz zu lesen ist.
+            const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.euro_rounded, size: 15, color: Ks.soft),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(t.value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ]),
             const SizedBox(height: 10),
