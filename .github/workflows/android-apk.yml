@@ -20,8 +20,8 @@ jobs:
       run:
         working-directory: app/keyspot_voice
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,13 +32,13 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: keyspot-voice-apk
           path: app/keyspot_voice/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
       - run: cp build/app/outputs/flutter-apk/app-release.apk build/keyspot-voice.apk
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: apk-${{ github.run_number }}
           name: keyspot Voice App ${{ github.run_number }}
