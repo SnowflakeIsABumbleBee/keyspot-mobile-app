@@ -339,13 +339,20 @@ class _TendersScreenState extends State<TendersScreen> {
   /// Überblick: Blasen nach Frist und Passung, Farbe ist die Stufe. Darunter
   /// der Trichter mit denselben Farben und Zahlen, jede Stufe antippbar.
   Widget _overview(BuildContext context, AppState s) {
-    final ts = allTenders.toList();
-    final now = {for (final st in TenderStage.values) st: ts.where((t) => s.stageOf(t) == st).length};
+    // Blasen zeigen dieselbe gefilterte Liste wie unten, der Trichter bleibt
+    // vollständig, damit man von dort weiter filtern kann.
+    final ts = _list;
+    final now = {for (final st in TenderStage.values) st: allTenders.where((t) => s.stageOf(t) == st).length};
     return GlassPanel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ÜBERBLICK', style: kicker),
         const Text('Links knappe Frist, oben gute Passung, groß heißt viel Auftragswert. Die Farbe zeigt, wie weit die Ausschreibung ist. Antippen öffnet sie.',
             style: mutedStyle),
+        if (_stage != null) ...[
+          const SizedBox(height: 6),
+          Text('Gefiltert: nur ${_stage!.label}, ${ts.length} von ${allTenders.length}',
+              style: TextStyle(color: stageColor[_stage]!, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
         const SizedBox(height: 10),
         BubbleChart(
           points: [for (final t in ts) (AppState.shortTitle(t), t.daysLeft.toDouble(), t.score.toDouble(), _mio(t.value))],
